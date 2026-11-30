@@ -1,10 +1,12 @@
 import { convertAmount } from '@opensplit/core';
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppEnv } from '../app-env';
 import { cleanName, loadUser, publicMe } from '../auth/users';
+import { cancelSubscriptions } from '../billing/stripe';
 import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
 import { chunks } from '../lib/batch';
@@ -17,7 +19,7 @@ import { summarize } from '../lib/ledger';
 import { appOrigin } from '../lib/origin';
 import { loadUsers, publicUser } from '../lib/people';
 import { NOTIFICATION_EVENTS, prefsOf } from '../lib/prefs';
-import { currentUserId, requireUser } from '../lib/session';
+import { currentUserId, requireUser, SESSION_COOKIE } from '../lib/session';
 import { clampInt, currencySchema, jsonBody } from '../lib/validate';
 
 // ------------------------------------------------------------ me and the dashboard
@@ -26,6 +28,48 @@ export const me = new Hono<AppEnv>();
 me.use('*', requireUser);
 
 me.get('/', async (c) => c.json(publicMe(await loadUser(c.var.db, currentUserId(c)))));
+
+/**
+ * Delete my account (the App Store requires this in every app that makes
+ * accounts). Balances must be settled first, so friends are not left with
+ * debts nobody can settle. Shared expenses stay in friends' history under
+ * "Deleted user"; everything that identifies or signs in the person goes.
+ */
+me.delete('/', async (c) => {
+  await jsonBody(c, z.object({ confirm: z.literal(true) }));
+  const id = currentUserId(c);
+  const db = c.var.db;
+  const summary = await summarize(db, id);
+  if (summary.totals.some((t) => t.owe !== 0 || t.owed !== 0)) throw new HTTPException(409, { message: 'not_settled' });
+
+  // Web subscriptions are cancelled here. App Store and Google Play ones can only
+  // be cancelled by the person in their store account; the apps say so.
+  const account = await db.select().from(schema.billingAccounts).where(eq(schema.billingAccounts.userId, id)).get();
+  if (account?.stripeCustomerId && c.env.STRIPE_SECRET_KEY) {
+    await cancelSubscriptions(c.env, account.stripeCustomerId).catch((error: unknown) => {
+      console.error('stripe_cancel_failed', error instanceof Error ? error.message : 'unknown');
+    });
+  }
+  const now = Date.now();
+  await db.batch([
+    db.delete(schema.sessions).where(eq(schema.sessions.userId, id)),
+    db.delete(schema.passkeys).where(eq(schema.passkeys.userId, id)),
+    db.delete(schema.identities).where(eq(schema.identities.userId, id)),
+    db.delete(schema.pushTokens).where(eq(schema.pushTokens.userId, id)),
+    db.delete(schema.userAiKeys).where(eq(schema.userAiKeys.userId, id)),
+    db.delete(schema.groupSponsors).where(eq(schema.groupSponsors.userId, id)),
+    db.delete(schema.notificationPrefs).where(eq(schema.notificationPrefs.userId, id)),
+    db.update(schema.entitlements).set({ status: 'revoked', updatedAt: now }).where(eq(schema.entitlements.userId, id)),
+    db.update(schema.groupMembers).set({ leftAt: now }).where(and(eq(schema.groupMembers.userId, id), isNull(schema.groupMembers.leftAt))),
+    db.update(schema.friendships).set({ deletedAt: now }).where(or(eq(schema.friendships.userA, id), eq(schema.friendships.userB, id))),
+    db
+      .update(schema.users)
+      .set({ name: 'Deleted user', email: null, emailVerified: false, avatarKey: null, paymentHandles: null, deletedAt: now, updatedAt: now })
+      .where(eq(schema.users.id, id)),
+  ]);
+  if (c.var.authKind === 'cookie') deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
 
 me.patch('/', async (c) => {
   const body = await jsonBody(

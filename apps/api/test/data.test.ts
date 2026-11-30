@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { call, type CallOptions } from './helpers/http';
 import { makeUser, type TestUser } from './helpers/users';
@@ -95,6 +96,39 @@ describe('Splitwise import', () => {
     const a = await makeUser('Ana');
     const result = await api(a, '/api/data/splitwise/preview', { body: 'a,b\n1,2\n', headers: { 'Content-Type': 'text/csv' } });
     expect(result.body.error).toBe('not_splitwise_csv');
+  });
+});
+
+describe('account deletion', () => {
+  it('needs settled balances, then removes sign-in and personal data but keeps shared history', async () => {
+    const [a, b] = [await makeUser('Ana'), await makeUser('Ben')];
+    const group = (await api(a, '/api/groups', { json: { name: 'Flat', members: [{ email: b.email }] } })).body;
+    await api(a, '/api/expenses', {
+      json: {
+        groupId: group.id,
+        description: 'Rent',
+        date: '2026-11-01',
+        input: { currency: 'USD', total: '100.00', payers: [{ user: a.id, amount: '100.00' }], split: { kind: 'equal', participants: [a.id, b.id] } },
+      },
+    });
+    expect((await api(b, '/api/me', { method: 'DELETE', json: { confirm: true } })).body.error).toBe('not_settled');
+    expect((await api(b, '/api/me', { method: 'DELETE', json: {} })).status).toBe(400);
+
+    const paid = await api(b, '/api/payments', { json: { groupId: group.id, from: b.id, to: a.id, amount: '50.00', currency: 'USD', date: '2026-11-02' } });
+    expect(paid.status).toBe(201);
+    expect((await api(b, '/api/me', { method: 'DELETE', json: { confirm: true } })).status).toBe(200);
+    expect((await api(b, '/api/me')).status).toBe(401);
+
+    const after = (await api(a, `/api/groups/${group.id}`)).body;
+    expect(after.members.map((m: Json) => m.id)).toEqual([a.id]);
+    // Settled, so not listed as a former member; the shared history stays.
+    expect((await api(a, `/api/groups/${group.id}/expenses`)).body.expenses.length).toBe(2);
+    const db = (env as unknown as { DB: D1Database }).DB;
+    const row = await db.prepare('SELECT name, email, deleted_at FROM users WHERE id = ?').bind(b.id).first<Json>();
+    expect(row).toMatchObject({ name: 'Deleted user', email: null });
+    expect(row?.deleted_at).toBeGreaterThan(0);
+    const keys = await db.prepare('SELECT (SELECT count(*) FROM sessions WHERE user_id = ?1) + (SELECT count(*) FROM passkeys WHERE user_id = ?1) AS n').bind(b.id).first<Json>();
+    expect(keys?.n).toBe(0);
   });
 });
 
