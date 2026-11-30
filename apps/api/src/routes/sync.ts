@@ -12,6 +12,7 @@ import type { Db } from '../lib/db';
 import { ensureRates, getRate } from '../lib/fx';
 import { loadExpense, withDetails, type ExpensePayload } from '../lib/expenses';
 import { groupPayload, loadGroup } from '../lib/groups';
+import { newId } from '../lib/ids';
 import { summarize } from '../lib/ledger';
 import { appOrigin } from '../lib/origin';
 import { loadUsers, publicUser } from '../lib/people';
@@ -80,6 +81,40 @@ me.patch('/', async (c) => {
 });
 
 me.get('/notifications', async (c) => c.json({ prefs: await prefsOf(c.var.db, currentUserId(c)) }));
+
+/**
+ * A device's push token (APNs now, FCM later). Saving a token that another
+ * account had moves it to this account: a phone belongs to whoever is signed in.
+ */
+me.put('/push-token', async (c) => {
+  const body = await jsonBody(
+    c,
+    z.object({
+      platform: z.enum(['apns', 'fcm']),
+      token: z.string().regex(/^[A-Za-z0-9_:\-.]{20,4096}$/),
+      environment: z.enum(['sandbox', 'production']).optional(),
+    }),
+  );
+  const now = Date.now();
+  await c.var.db
+    .insert(schema.pushTokens)
+    .values({ id: newId(), userId: currentUserId(c), platform: body.platform, environment: body.environment ?? null, token: body.token, createdAt: now, lastSeenAt: now })
+    .onConflictDoUpdate({
+      target: schema.pushTokens.token,
+      set: { userId: currentUserId(c), platform: body.platform, environment: body.environment ?? null, lastSeenAt: now },
+    })
+    .run();
+  return c.json({ ok: true });
+});
+
+me.delete('/push-token', async (c) => {
+  const body = await jsonBody(c, z.object({ token: z.string().max(4096) }));
+  await c.var.db
+    .delete(schema.pushTokens)
+    .where(and(eq(schema.pushTokens.token, body.token), eq(schema.pushTokens.userId, currentUserId(c))))
+    .run();
+  return c.json({ ok: true });
+});
 
 me.put('/notifications', async (c) => {
   const body = await jsonBody(

@@ -98,6 +98,26 @@ describe('Splitwise import', () => {
   });
 });
 
+describe('push tokens and app sign-in', () => {
+  it('saves a device token once, moves it to whoever signs in, and removes it', async () => {
+    const [a, b] = [await makeUser('Ana'), await makeUser('Ben')];
+    const token = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0a1b2';
+    expect((await api(a, '/api/me/push-token', { method: 'PUT', json: { platform: 'apns', token, environment: 'sandbox' } })).status).toBe(200);
+    expect((await api(a, '/api/me/push-token', { method: 'PUT', json: { platform: 'apns', token } })).status).toBe(200);
+    expect((await api(b, '/api/me/push-token', { method: 'PUT', json: { platform: 'apns', token } })).status).toBe(200);
+    expect((await api(b, '/api/me/push-token', { method: 'DELETE', json: { token } })).status).toBe(200);
+    expect((await api(a, '/api/me/push-token', { method: 'PUT', json: { platform: 'apns', token: 'short' } })).status).toBe(400);
+  });
+
+  it('dev sign-in can return a bearer token for the simulator', async () => {
+    const response = await call('/api/dev/signin', { json: { name: 'Sim User', session: 'bearer' } });
+    const body = (await response.json()) as Json;
+    expect(body.token).toEqual(expect.any(String));
+    const me = await call('/api/me', { token: body.token });
+    expect(((await me.json()) as Json).name).toBe('Sim User');
+  });
+});
+
 describe('bank statement import', () => {
   it('reads a statement and saves chosen lines as equal splits in a group', async () => {
     const [a, b] = [await makeUser('Ana'), await makeUser('Ben')];

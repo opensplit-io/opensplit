@@ -68,7 +68,8 @@ dev.post('/pro', async (c) => {
 
 /** Sign in as a demo person (created on first use). */
 dev.post('/signin', async (c) => {
-  const body = await jsonBody(c, z.object({ name: z.string().min(1).max(80) }));
+  // `session: "bearer"` returns a token, for the iOS simulator.
+  const body = await jsonBody(c, z.object({ name: z.string().min(1).max(80), session: z.enum(['cookie', 'bearer']).default('cookie') }));
   const name = cleanName(body.name) ?? 'Demo';
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'demo';
   const email = `${slug}@demo.opensplit.local`;
@@ -79,8 +80,8 @@ dev.post('/signin', async (c) => {
     await db.insert(schema.users).values({ id: newId(), email, emailVerified: true, name, createdAt: now, updatedAt: now });
     user = (await db.select().from(schema.users).where(eq(schema.users.email, email)).get())!;
   }
-  await createSession(c, user.id, 'cookie');
-  return c.json({ user: publicMe(user) });
+  const token = await createSession(c, user.id, body.session);
+  return c.json({ user: publicMe(user), ...(body.session === 'bearer' ? { token } : {}) });
 });
 
 /** Fill the signed-in demo account with a group, friends and a few expenses. */
