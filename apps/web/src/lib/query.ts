@@ -42,8 +42,9 @@ export const useGroups = () =>
     queryFn: async () => (await api<{ groups: GroupSummary[] }>('/api/groups')).groups,
   });
 
+/** One group. An empty id means "no group" and asks the server nothing. */
 export const useGroup = (id: string) =>
-  useQuery({ queryKey: ['group', id], queryFn: () => api<Group>(`/api/groups/${encodeURIComponent(id)}`) });
+  useQuery({ queryKey: ['group', id], queryFn: () => api<Group>(`/api/groups/${encodeURIComponent(id)}`), enabled: id !== '' });
 
 export const useGroupExpenses = (id: string, deleted = false) =>
   useQuery({
@@ -53,10 +54,13 @@ export const useGroupExpenses = (id: string, deleted = false) =>
         .expenses,
   });
 
-export const useAllExpenses = () =>
+/** Every expense the viewer can see; with `q`, only those whose description, notes or comments match. */
+export const useAllExpenses = (q = '') =>
   useQuery({
-    queryKey: ['expenses', 'all'],
-    queryFn: async () => (await api<{ expenses: Expense[] }>('/api/expenses?limit=200')).expenses,
+    queryKey: ['expenses', 'all', q],
+    queryFn: async () =>
+      (await api<{ expenses: Expense[] }>(`/api/expenses?limit=200${q ? `&q=${encodeURIComponent(q)}` : ''}`)).expenses,
+    placeholderData: (previous) => previous,
   });
 
 export const useFriends = () =>

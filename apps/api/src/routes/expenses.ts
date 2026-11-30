@@ -100,6 +100,7 @@ expenses.get('/', async (c) => {
     deleted: c.req.query('deleted') === '1',
     limit: clampInt(c.req.query('limit'), 50, 1, 200),
     offset: clampInt(c.req.query('offset'), 0, 0, 1_000_000),
+    search: c.req.query('q')?.trim().slice(0, 100) || undefined,
   });
   return c.json({ expenses: list });
 });

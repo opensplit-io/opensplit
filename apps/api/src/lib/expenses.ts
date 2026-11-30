@@ -215,6 +215,12 @@ export interface ListOptions {
   deleted: boolean;
   limit: number;
   offset: number;
+  /**
+   * Text to find in the description, the notes or a comment. Plain LIKE, not
+   * FTS5: D1 cannot re-import a database with virtual tables, which would
+   * break backups for self-hosters. Fine at the size of one person's ledger.
+   */
+  search?: string | undefined;
 }
 
 /**
@@ -243,6 +249,16 @@ export async function listExpenses(db: Db, viewerId: string, options: ListOption
   if (options.friendId) {
     conditions.push(inArray(schema.expenses.id, sharesOf(options.friendId)));
     conditions.push(inArray(schema.expenses.id, sharesOf(viewerId)));
+  }
+  if (options.search) {
+    const pattern = `%${options.search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    const inComments = db
+      .select({ id: schema.comments.expenseId })
+      .from(schema.comments)
+      .where(and(isNull(schema.comments.deletedAt), sql`${schema.comments.body} LIKE ${pattern} ESCAPE '\\'`));
+    conditions.push(
+      sql`(${schema.expenses.description} LIKE ${pattern} ESCAPE '\\' OR ${schema.expenses.notes} LIKE ${pattern} ESCAPE '\\' OR ${inArray(schema.expenses.id, inComments)})`,
+    );
   }
   const rows = await db
     .select()

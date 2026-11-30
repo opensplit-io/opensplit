@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/re
 import { AppLayout } from './components/layout';
 import { ActivityPage } from './pages/activity';
 import { AllExpensesPage } from './pages/all-expenses';
+import { ChartsPage } from './pages/charts';
 import { DashboardPage } from './pages/dashboard';
 import { FriendPage } from './pages/friend';
 import { FriendsPage } from './pages/friends';
@@ -28,11 +29,12 @@ const friend = createRoute({ getParentRoute: () => app, path: '/friends/$friendI
 const activity = createRoute({ getParentRoute: () => app, path: '/activity', component: ActivityPage });
 const all = createRoute({ getParentRoute: () => app, path: '/expenses', component: AllExpensesPage });
 const settings = createRoute({ getParentRoute: () => app, path: '/settings', component: SettingsPage });
+const charts = createRoute({ getParentRoute: () => app, path: '/charts', component: ChartsPage });
 
 const routeTree = rootRoute.addChildren([
   signIn,
   invite,
-  app.addChildren([dashboard, groups, group, friends, friend, activity, all, settings]),
+  app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, settings]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });

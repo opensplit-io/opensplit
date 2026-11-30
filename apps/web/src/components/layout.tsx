@@ -1,6 +1,6 @@
 import { brand } from '@opensplit/brand';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Activity, Home, ListOrdered, Plus, Search, Settings, User, Users, WifiOff } from 'lucide-react';
+import { Activity, BarChart3, Home, ListOrdered, Plus, Search, Settings, User, Users, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { useT } from '../lib/i18n';
@@ -130,7 +130,7 @@ function ConnectionError({ onRetry }: { onRetry: () => void }) {
 }
 
 interface NavItem {
-  to: '/' | '/groups' | '/friends' | '/activity' | '/expenses' | '/settings';
+  to: '/' | '/groups' | '/friends' | '/activity' | '/expenses' | '/charts' | '/settings';
   label: string;
   icon: ReactNode;
   match: (path: string) => boolean;
@@ -144,6 +144,7 @@ function useNav(): NavItem[] {
     { to: '/friends', label: t('nav.friends', 'Friends'), icon: <User className="size-5" />, match: (p) => p.startsWith('/friends') },
     { to: '/activity', label: t('nav.activity', 'Activity'), icon: <Activity className="size-5" />, match: (p) => p.startsWith('/activity') },
     { to: '/expenses', label: t('nav.all', 'All expenses'), icon: <ListOrdered className="size-5" />, match: (p) => p.startsWith('/expenses') },
+    { to: '/charts', label: t('nav.charts', 'Charts'), icon: <BarChart3 className="size-5" />, match: (p) => p.startsWith('/charts') },
     { to: '/settings', label: t('nav.settings', 'Settings'), icon: <Settings className="size-5" />, match: (p) => p.startsWith('/settings') },
   ];
 }

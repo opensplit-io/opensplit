@@ -1,6 +1,7 @@
 import { computeExpense } from '@opensplit/core';
 import { describe, expect, it } from 'vitest';
 import {
+  applyDefaultSplit,
   buildInput,
   emptyForm,
   formFromInput,
@@ -116,6 +117,20 @@ describe('preview', () => {
 
   it('tracks what is left for multiple payers', () => {
     expect(preview(base({ payerMode: 'multiple', payerAmounts: { me: '20' } })).payersRemaining).toBe(1000);
+  });
+});
+
+describe('applyDefaultSplit', () => {
+  it('fills percents and shares, with neutral values for people not named', () => {
+    const percent = applyDefaultSplit(base(), { kind: 'percent', values: { me: '60', ana: '40' } });
+    expect(percent.kind).toBe('percent');
+    expect(percent.values).toEqual({ me: '60', ana: '40', ben: '' });
+    const shares = applyDefaultSplit(base(), { kind: 'shares', values: { ben: '2' } });
+    expect(shares.values).toEqual({ me: '1', ana: '1', ben: '2' });
+    const equal = applyDefaultSplit(base(), { kind: 'equal', values: { ben: '0' } });
+    expect(equal.included).toEqual({ me: true, ana: true, ben: false });
+    const plain = base();
+    expect(applyDefaultSplit(plain, null)).toBe(plain);
   });
 });
 

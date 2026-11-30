@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import { messageFor } from '../lib/errors';
 import { useT } from '../lib/i18n';
 import { refreshAll, useGroups } from '../lib/query';
-import type { Group, GroupType } from '../lib/types';
+import type { DefaultSplit, Group, GroupType } from '../lib/types';
 
 export const GROUP_ICONS: Record<GroupType, ReactNode> = {
   home: <Home className="size-5" />,
@@ -70,6 +70,8 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
   const [simplify, setSimplify] = useState(group?.simplifyDebts ?? true);
   const [currency, setCurrency] = useState(group?.defaultCurrency ?? '');
   const [members, setMembers] = useState<MemberRow[]>(group ? [] : [{ key: 1, name: '', email: '' }]);
+  const [splitKind, setSplitKind] = useState<'none' | DefaultSplit['kind']>(group?.defaultSplit?.kind ?? 'none');
+  const [splitValues, setSplitValues] = useState<Record<string, string>>(group?.defaultSplit?.values ?? {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,9 +84,20 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
         .filter((m) => m.name.trim() || m.email.trim())
         .map((m) => (m.email.trim() ? { email: m.email.trim(), ...(m.name.trim() ? { name: m.name.trim() } : {}) } : { name: m.name.trim() }));
       if (group) {
+        const defaultSplit =
+          splitKind === 'none'
+            ? null
+            : {
+                kind: splitKind,
+                values: Object.fromEntries(
+                  Object.entries(splitValues)
+                    .map(([user, value]): [string, string] => [user, value.trim().replace(',', '.')])
+                    .filter(([user, value]) => value !== '' && group.members.some((m) => m.id === user)),
+                ),
+              };
         await api(`/api/groups/${group.id}`, {
           method: 'PATCH',
-          json: { name: name.trim(), type, simplifyDebts: simplify, defaultCurrency: currency || null },
+          json: { name: name.trim(), type, simplifyDebts: simplify, defaultCurrency: currency || null, defaultSplit },
         });
         await refreshAll();
         onClose();
@@ -153,6 +166,39 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
             </Select>
           )}
         </Field>
+        {group && (
+          <div className="space-y-2 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
+            <p className="text-sm font-medium">{t('groups.defaultSplit', 'Default split for new expenses')}</p>
+            <p className="text-xs text-zinc-500">{t('groups.defaultSplitBody', 'For example rent 60/40, or one person who counts as two. You can still change it on each expense.')}</p>
+            <Segmented
+              value={splitKind}
+              onChange={setSplitKind}
+              options={[
+                { value: 'none', label: t('groups.splitNone', 'Equally') },
+                { value: 'percent', label: '%' },
+                { value: 'shares', label: t('groups.splitShares', 'Shares') },
+              ]}
+            />
+            {splitKind !== 'none' && splitKind !== 'equal' && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {group.members.map((m) => (
+                  <label key={m.id} className="flex items-center gap-2 text-sm">
+                    <span className="flex-1 truncate">{m.name}</span>
+                    <Input
+                      inputMode="decimal"
+                      value={splitValues[m.id] ?? ''}
+                      onChange={(e) => setSplitValues({ ...splitValues, [m.id]: e.target.value })}
+                      placeholder={splitKind === 'shares' ? '1' : '0'}
+                      aria-label={m.name}
+                      className="w-24 py-1.5 text-right tabular"
+                    />
+                    <span className="w-10 text-xs text-zinc-400">{splitKind === 'percent' ? '%' : t('split.sharesUnit', 'shares')}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {!group && (
           <div className="space-y-2">
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('groups.members', 'Members')}</p>

@@ -1,11 +1,29 @@
 import { netBalances } from '@opensplit/core';
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import * as schema from '../db/schema';
 import type { Db } from './db';
 import { amountsFor, groupDebts, groupEntries } from './ledger';
 import { loadUsers, publicUser } from './people';
 
 export type GroupRow = typeof schema.groups.$inferSelect;
+
+/**
+ * A group's default split for new expenses: for example "rent is 60/40" in a
+ * couple, or "Sam counts as 2 shares" on a trip. People not listed get the
+ * neutral value (equal: in; percent: 0; shares: 1).
+ */
+export const defaultSplitSchema = z.object({
+  kind: z.enum(['equal', 'percent', 'shares']),
+  values: z.record(z.string().max(64), z.string().max(20)).default({}),
+});
+export type DefaultSplit = z.infer<typeof defaultSplitSchema>;
+
+export function parseDefaultSplit(raw: string | null): DefaultSplit | null {
+  if (!raw) return null;
+  const parsed = defaultSplitSchema.safeParse(JSON.parse(raw));
+  return parsed.success ? parsed.data : null;
+}
 
 export async function loadGroup(db: Db, id: string): Promise<GroupRow | null> {
   return (await db.select().from(schema.groups).where(eq(schema.groups.id, id)).get()) ?? null;
@@ -38,6 +56,7 @@ export async function groupPayload(db: Db, group: GroupRow) {
     whiteboard: group.whiteboard,
     coverKey: group.coverKey,
     defaultCurrency: group.defaultCurrency,
+    defaultSplit: parseDefaultSplit(group.defaultSplit),
     createdBy: group.createdBy,
     version: group.version,
     createdAt: group.createdAt,

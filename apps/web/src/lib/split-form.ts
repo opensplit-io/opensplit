@@ -369,6 +369,20 @@ export function switchKind(f: SplitForm, kind: SplitKind): SplitForm {
   return next;
 }
 
+/**
+ * Start a new form from a group's default split ("rent is 60/40"). People not
+ * named in the default get the neutral value, so a new member is not left out
+ * by accident.
+ */
+export function applyDefaultSplit(f: SplitForm, split: { kind: 'equal' | 'percent' | 'shares'; values: Record<string, string> } | null): SplitForm {
+  if (!split) return f;
+  if (split.kind === 'equal') {
+    return { ...f, kind: 'equal', included: Object.fromEntries(f.people.map((p) => [p, split.values[p] !== '0'])) };
+  }
+  const neutral = split.kind === 'shares' ? '1' : '';
+  return { ...f, kind: split.kind, values: Object.fromEntries(f.people.map((p) => [p, split.values[p] ?? neutral])) };
+}
+
 /** "You owe the full amount" / "They owe the full amount" for two people (Splitwise's quick modes). */
 export function fullAmountForm(f: SplitForm, payer: string, debtor: string): SplitForm {
   return {

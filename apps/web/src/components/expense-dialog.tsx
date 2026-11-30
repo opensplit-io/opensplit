@@ -5,8 +5,9 @@ import { api, ApiError, newClientId } from '../lib/api';
 import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
 import { useT } from '../lib/i18n';
-import { refreshAll, useExpense, useGroups } from '../lib/query';
+import { refreshAll, useExpense, useGroup, useGroups } from '../lib/query';
 import {
+  applyDefaultSplit,
   emptyForm,
   formFromInput,
   fullAmountForm,
@@ -78,6 +79,7 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
   const { people: candidates, loading } = useCandidates(meta.groupId);
   const byId = useMemo(() => new Map(candidates.map((p) => [p.id, p])), [candidates]);
   const group = groups.find((g) => g.id === meta.groupId);
+  const groupDetail = useGroup(meta.groupId ?? '').data;
   const defaultCurrency = group?.defaultCurrency ?? me.defaultCurrency;
 
   const [form, setForm] = useState<SplitForm | null>(() =>
@@ -95,6 +97,8 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
     let people = candidates.map((p) => p.id);
     if (!meta.groupId) people = draft.friendId && byId.has(draft.friendId) ? [me.id, draft.friendId] : [me.id];
     let next = emptyForm(defaultCurrency, people, me.id);
+    // The group's default split ("rent is 60/40"), unless quick add named people.
+    if (meta.groupId && !draft.text) next = applyDefaultSplit(next, groupDetail?.defaultSplit ?? null);
     if (draft.text) {
       const parsed = parseQuickAdd(draft.text, candidates);
       if (parsed.amount) next.amount = parsed.amount;
@@ -108,7 +112,7 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
       setMeta((m) => ({ ...m, description: parsed.description || m.description, category: parsed.category }));
     }
     setForm(next);
-  }, [form, loading, candidates, byId, draft, me.id, meta.groupId, defaultCurrency]);
+  }, [form, loading, candidates, byId, draft, me.id, meta.groupId, defaultCurrency, groupDetail]);
 
   // Moving a new expense to another group resets who is in it.
   const changeGroup = (groupId: string | null) => {

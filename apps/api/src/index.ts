@@ -11,6 +11,7 @@ import { comments, expenses, payments } from './routes/expenses';
 import { friends } from './routes/friends';
 import { fx } from './routes/fx';
 import { groups, invites } from './routes/groups';
+import { stats } from './routes/stats';
 import { activity, balances, live, me, sync } from './routes/sync';
 
 export { LiveRoom } from './live/room';
@@ -32,6 +33,7 @@ api.route('/sync', sync);
 api.route('/live', live);
 api.route('/dev', dev);
 api.route('/fx', fx);
+api.route('/stats', stats);
 
 export const app = new Hono<AppEnv>();
 

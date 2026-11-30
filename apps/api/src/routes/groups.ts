@@ -9,7 +9,7 @@ import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
 import { chunks, runBatch, type Stmt } from '../lib/batch';
 import { listExpenses } from '../lib/expenses';
-import { groupPayload, loadGroup } from '../lib/groups';
+import { defaultSplitSchema, groupPayload, loadGroup } from '../lib/groups';
 import { newId, newToken, sha256 } from '../lib/ids';
 import { appOrigin } from '../lib/origin';
 import { groupEntries, summarize } from '../lib/ledger';
@@ -129,6 +129,7 @@ groups.patch('/:id', async (c) => {
       simplifyDebts: z.boolean().optional(),
       whiteboard: z.string().max(10_000).nullable().optional(),
       defaultCurrency: currencySchema.nullable().optional(),
+      defaultSplit: defaultSplitSchema.nullable().optional(),
     }),
   );
   const me = currentUserId(c);
@@ -136,7 +137,10 @@ groups.patch('/:id', async (c) => {
   const id = c.req.param('id');
   await requireGroupMember(db, id, me);
   const group = (await loadGroup(db, id))!;
-  const changed = Object.fromEntries(Object.entries(body).filter(([key, value]) => value !== undefined && group[key as keyof typeof group] !== value));
+  const { defaultSplit, ...rest } = body;
+  const fields: Record<string, unknown> = { ...rest };
+  if (defaultSplit !== undefined) fields.defaultSplit = defaultSplit ? JSON.stringify(defaultSplit) : null;
+  const changed = Object.fromEntries(Object.entries(fields).filter(([key, value]) => value !== undefined && group[key as keyof typeof group] !== value));
   if (Object.keys(changed).length === 0) return c.json(await groupPayload(db, group));
 
   const members = await groupMemberIds(db, id);

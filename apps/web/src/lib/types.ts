@@ -49,6 +49,13 @@ export interface GroupSummary {
 
 export type Member = User & { balance: Amounts };
 
+/** A group's default split for new expenses. People not in `values` get the neutral value. */
+export interface DefaultSplit {
+  kind: 'equal' | 'percent' | 'shares';
+  /** userId -> percent or shares (decimal strings). For equal: "0" leaves someone out. */
+  values: Record<string, string>;
+}
+
 export interface Group {
   id: string;
   name: string;
@@ -57,6 +64,7 @@ export interface Group {
   whiteboard: string | null;
   coverKey: string | null;
   defaultCurrency: string | null;
+  defaultSplit: DefaultSplit | null;
   createdBy: string;
   version: number;
   createdAt: number;
