@@ -7,6 +7,7 @@ import type { AppEnv } from '../app-env';
 import { cleanName, loadUser, publicMe } from '../auth/users';
 import * as schema from '../db/schema';
 import { runBatch, type Stmt } from '../lib/batch';
+import { consoleOutbox } from '../lib/email';
 import { ledgerStmts } from '../lib/expenses';
 import { newId } from '../lib/ids';
 import { devToolsEnabled } from '../lib/origin';
@@ -32,6 +33,16 @@ dev.use('*', async (c, next) => {
 });
 
 dev.get('/status', (c) => c.json({ enabled: true }));
+
+/**
+ * The last emails the console transport "sent" (local dev only), so browser
+ * tests can read a sign-up code. Real email never lands here.
+ */
+dev.get('/outbox', (c) => {
+  const to = c.req.query('to')?.toLowerCase();
+  const messages = consoleOutbox.filter((m) => !to || m.to.toLowerCase() === to).slice(-5);
+  return c.json({ messages });
+});
 
 /** Sign in as a demo person (created on first use). */
 dev.post('/signin', async (c) => {

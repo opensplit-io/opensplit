@@ -604,7 +604,7 @@ function ItemsEditor({ form, setForm, people, meId }: EditorProps) {
         {t('split.itemizedHint', 'Add each item and tap who had it. Shared items split evenly between the people you tap. Tax and tip follow each person’s items.')}
       </p>
       {form.items.map((item) => (
-        <div key={item.key} className="rounded-xl ring-1 ring-zinc-200 dark:ring-zinc-700">
+        <div key={item.key} data-item className="rounded-xl ring-1 ring-zinc-200 dark:ring-zinc-700">
           <div className="flex items-center gap-2 p-2">
             <Input value={item.name} onChange={(e) => update(item.key, { name: e.target.value })} placeholder={t('split.itemName', 'Item')} className="py-1.5" />
             <Input inputMode="decimal" value={item.amount} onChange={(e) => update(item.key, { amount: e.target.value })} placeholder="0.00" className="w-28 py-1.5 text-right tabular" />
@@ -650,12 +650,26 @@ function ItemsEditor({ form, setForm, people, meId }: EditorProps) {
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm">
           <span className="flex-1">{t('split.tax', 'Tax')}</span>
-          <Input inputMode="decimal" value={form.taxPercent} onChange={(e) => setForm({ ...form, taxPercent: e.target.value })} placeholder="0" className="w-24 py-1.5 text-right tabular" />
+          <Input
+            aria-label={t('split.tax', 'Tax')}
+            inputMode="decimal"
+            value={form.taxPercent}
+            onChange={(e) => setForm({ ...form, taxPercent: e.target.value })}
+            placeholder="0"
+            className="w-24 py-1.5 text-right tabular"
+          />
           <span className="w-8 text-xs text-zinc-400">%</span>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <span className="flex-1">{t('split.tip', 'Tip')}</span>
-          <Input inputMode="decimal" value={form.tip} onChange={(e) => setForm({ ...form, tip: e.target.value })} placeholder="0" className="w-24 py-1.5 text-right tabular" />
+          <Input
+            aria-label={t('split.tip', 'Tip')}
+            inputMode="decimal"
+            value={form.tip}
+            onChange={(e) => setForm({ ...form, tip: e.target.value })}
+            placeholder="0"
+            className="w-24 py-1.5 text-right tabular"
+          />
           <Segmented
             value={form.tipMode}
             onChange={(tipMode) => setForm({ ...form, tipMode })}

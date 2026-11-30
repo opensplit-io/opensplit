@@ -442,9 +442,18 @@ describe('dev tools', () => {
     expect(groups.groups[0].name).toBe('Lisbon trip');
   });
 
+  it('show the console outbox to local browser tests', async () => {
+    const email = uniqueEmail('outbox');
+    await call('/api/auth/email/start', { json: { email } });
+    const body = (await (await call(`/api/dev/outbox?to=${encodeURIComponent(email)}`)).json()) as Json;
+    expect(body.messages).toHaveLength(1);
+    expect(body.messages[0].text).toMatch(/\b\d{6}\b/);
+  });
+
   it('are off when email is real (a deployed Worker)', async () => {
     const off = await call('/api/dev/signin', { json: { name: 'x' }, env: { EMAIL_TRANSPORT: 'resend' } });
     expect(off.status).toBe(404);
+    expect((await call('/api/dev/outbox', { env: { EMAIL_TRANSPORT: 'resend' } })).status).toBe(404);
     const providers = (await (await call('/api/auth/providers', { env: { EMAIL_TRANSPORT: 'resend' } })).json()) as Json;
     expect(providers.demo).toBe(false);
     // And the origin no longer follows the request.
