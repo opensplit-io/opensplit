@@ -55,3 +55,20 @@ export {
 export { paymentLinks, supports, type PaymentApp, type PaymentLink } from './payment-links';
 export { parseQuickAdd, matchPerson, type QuickAddPerson, type QuickAddResult } from './quick-add';
 export { convertAmount, convertedInput, crossRate, rateFromNumber, type ConvertibleLine } from './fx';
+export {
+  parseCsv,
+  normalizeAmount,
+  guessDateOrder,
+  parseLooseDate,
+  parseStatement,
+  parseSplitwiseCsv,
+  linesFromNets,
+  ofxSource,
+  csvSource,
+  TRANSACTION_SOURCES,
+  type Transaction,
+  type TransactionSource,
+  type DateOrder,
+  type SplitwiseExport,
+  type SplitwiseRow,
+} from './import';
