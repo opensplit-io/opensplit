@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { KeyRound, LogOut, Monitor, Moon, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useApp } from '../components/app-context';
+import { YourData } from '../components/data-import';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
 import { Button, Card, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
@@ -26,6 +27,9 @@ export function SettingsPage() {
       <PaymentApps me={me} />
       <SignInMethods me={me} />
       <AiSettings />
+      <Section title={t('settings.data', 'Your data')} body={t('settings.dataBody', 'Download everything as a file, restore a group from a backup, or bring your groups over from Splitwise.')}>
+        <YourData />
+      </Section>
       <Notifications />
       <Appearance />
       <SignOut />

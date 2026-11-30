@@ -49,6 +49,15 @@ const MESSAGES: Record<string, string> = {
   bad_image_type: 'Use a JPEG, PNG, WebP or GIF photo.',
   image_too_large: 'That photo is too large.',
   empty_image: 'That photo is empty.',
+  // Import and backup
+  file_too_large: 'That file is too large (5 MB at most).',
+  empty_file: 'That file is empty.',
+  not_a_backup: 'That is not an OpenSplit backup file.',
+  not_splitwise_csv: 'That is not a Splitwise export. In Splitwise, open a group and choose “Export as spreadsheet”.',
+  choose_yourself: 'Choose which person in the file is you.',
+  unknown_statement: 'That file could not be read. Use a CSV, OFX or QFX statement from your bank.',
+  import_too_large: 'That file has too many expenses to import at once.',
+  unknown_person: 'An expense names someone who is not in the file.',
   // Money core codes (packages/core/src/errors.ts)
   bad_amount: 'Enter an amount above zero.',
   too_many_decimals: 'That currency does not use that many decimals.',

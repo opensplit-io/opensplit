@@ -1,7 +1,8 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Copy, Download, HandCoins, Link2, LogOut, Plus, ReceiptText, Settings, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Copy, Download, FileUp, HandCoins, Link2, LogOut, Plus, ReceiptText, Settings, Trash2, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useApp } from '../components/app-context';
+import { StatementImportDialog } from '../components/data-import';
 import { ExpenseList } from '../components/expense-list';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
@@ -163,6 +164,7 @@ export function GroupPage() {
 
 function Balances({ group, meId }: { group: Group; meId: string }) {
   const t = useT();
+  const [importing, setImporting] = useState(false);
   const people = new Map([...group.members, ...group.formerMembers].map((m) => [m.id, m]));
   const name = (id: string) => (id === meId ? t('common.you', 'You') : (people.get(id)?.name ?? '?'));
   return (
@@ -200,14 +202,25 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
           </Card>
         )}
       </section>
-      <a
-        href={`/api/groups/${group.id}/export.csv`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-200"
-        download
-      >
-        <Download className="size-4" />
-        {t('group.export', 'Export as spreadsheet (CSV)')}
-      </a>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <a
+          href={`/api/groups/${group.id}/export.csv`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-200"
+          download
+        >
+          <Download className="size-4" />
+          {t('group.export', 'Export as spreadsheet (CSV)')}
+        </a>
+        <button
+          type="button"
+          onClick={() => setImporting(true)}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-200"
+        >
+          <FileUp className="size-4" />
+          {t('group.importStatement', 'Add from a card statement')}
+        </button>
+      </div>
+      {importing && <StatementImportDialog group={group} meId={meId} onClose={() => setImporting(false)} />}
     </div>
   );
 }
