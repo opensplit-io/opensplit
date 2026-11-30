@@ -40,6 +40,35 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
+  /*
+   * Tailwind 4 gives buttons the default arrow cursor. Everything you can click
+   * gets the hand: buttons, switches, segmented controls, selects, checkboxes
+   * and radios, the labels around them, and <summary> toggles. A label around a
+   * text field keeps the text cursor.
+   */
+  button,
+  [role='button'],
+  [role='switch'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='option'],
+  [role='menuitem'],
+  [role='tab'],
+  select,
+  summary,
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  input[type='color'],
+  input[type='range'],
+  label:has(input[type='checkbox']),
+  label:has(input[type='radio']) {
+    cursor: pointer;
+  }
+  :is(button, select, input, [role='button'], [role='switch'], [role='radio']):disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;
