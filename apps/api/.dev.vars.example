@@ -1,0 +1,30 @@
+# Local secrets for `pnpm dev`. Copy this file to apps/api/.dev.vars (gitignored)
+# and fill in only what you need. Everything works without any of them:
+# sign in with a passkey, emails print to the console, and receipts can be
+# typed by hand.
+#
+# Never commit .dev.vars. Deployed environments use `wrangler secret put`.
+
+# Sign in with Google on http://localhost:5173 (the Google client must list
+# http://localhost:5173 as an origin and /api/auth/google/callback as a redirect).
+GOOGLE_CLIENT_SECRET=
+
+# Sign in with Apple only works on the real domain; leave empty locally.
+APPLE_PRIVATE_KEY=
+
+# Receipt scanning with a server key. Anthropic by default; for any
+# OpenAI-compatible endpoint set AI_PROVIDER=openai and AI_BASE_URL.
+AI_API_KEY=
+# AI_PROVIDER=anthropic
+# AI_BASE_URL=
+# AI_MODEL=claude-sonnet-5-5
+# AI_RETRY_MODEL=claude-opus-5-5
+
+# Encrypts people's own AI keys. Locally a fixed dev key is used when empty.
+AI_KEY_SECRET=
+
+# Only needed to test real email locally (also set EMAIL_TRANSPORT=resend).
+RESEND_API_KEY=
+
+# Cloudflare Turnstile on the email-code form. Empty locally = no check.
+TURNSTILE_SECRET=

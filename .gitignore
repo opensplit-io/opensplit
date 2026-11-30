@@ -11,6 +11,7 @@ build/
 .wrangler/
 .dev.vars
 .dev.vars.*
+!.dev.vars.example
 
 # env files (secrets such as RESEND_API_KEY never get committed)
 .env

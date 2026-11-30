@@ -11,32 +11,38 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/.well-known/*"]
   },
+  "observability": { "enabled": true },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // Daily jobs (src/jobs/index.ts): exchange rates, recurring expenses, digests,
+  // and on the 1st the monthly summary.
+  "triggers": { "crons": ["17 6 * * *"] },
+
+  // ---------------------------------------------------------------- local dev and tests
+  // The top level is the local environment (pnpm dev, vitest). Bindings and vars
+  // are not inherited by the named environments below, so each one lists its own.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "opensplit",
-      // Placeholder for local dev and tests. M4 replaces it with the real id from `wrangler d1 create`.
+      // Local only. The deployed environments below have their own databases.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
   // Receipt photos. Locally this is a simulated bucket in .wrangler/state.
-  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts" }],
+  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts-dev" }],
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
-  // Daily jobs (src/jobs.ts): exchange rates, recurring expenses, digests.
-  "triggers": { "crons": ["17 6 * * *"] },
   "vars": {
     // Local dev uses "localhost": WebAuthn does not accept an IP address as the
     // relying party id, so passkeys cannot work on http://127.0.0.1.
     "APP_ORIGIN": "http://localhost:5173",
     "RP_ID": "localhost",
     "RP_NAME": "OpenSplit",
-    // These top-level vars are for local dev and tests only. A deployed env
-    // (env.staging, env.production in M4) defines its own vars and sets
-    // EMAIL_TRANSPORT to "resend", which also switches both DEV_ flags off.
+    // EMAIL_TRANSPORT "console" prints emails instead of sending them, and is
+    // also what allows the two DEV_ flags. A deployed environment uses "resend",
+    // which switches both DEV_ flags off even if someone sets them.
     "EMAIL_TRANSPORT": "console",
     "DEV_TOOLS": "true",
     "DEV_TRUST_REQUEST_ORIGIN": "true",
@@ -47,7 +53,86 @@
     "APPLE_KEY_ID": "PV8Z5XV7B4",
     "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
     "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com"
+  },
+  // Secrets are never in this file. Locally they go in the gitignored
+  // apps/api/.dev.vars (see .dev.vars.example); deployed, `wrangler secret put`.
+
+  "env": {
+    // ---------------------------------------------------------------- staging
+    // staging.opensplit.io: the same code with its own database and bucket.
+    // Sign in with Apple and Google only work on opensplit.io (that is where
+    // their redirect URLs point), so staging signs in with passkeys.
+    "staging": {
+      "name": "opensplit-staging",
+      "workers_dev": false,
+      "routes": [{ "pattern": "staging.opensplit.io", "custom_domain": true }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "opensplit-staging",
+          // Set from `wrangler d1 create opensplit-staging` (docs/self-hosting.md).
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts-staging" }],
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }] },
+      "vars": {
+        "APP_ORIGIN": "https://staging.opensplit.io",
+        "RP_ID": "staging.opensplit.io",
+        "RP_NAME": "OpenSplit (staging)",
+        "EMAIL_TRANSPORT": "resend",
+        "DEV_TOOLS": "false",
+        "DEV_TRUST_REQUEST_ORIGIN": "false",
+        "EMAIL_FROM": "OpenSplit staging <hello@opensplit.io>",
+        "APPLE_TEAM_ID": "426324Q3LG",
+        "APPLE_SERVICES_ID": "io.opensplit.web",
+        "APPLE_BUNDLE_ID": "io.opensplit.app",
+        "APPLE_KEY_ID": "PV8Z5XV7B4",
+        "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
+        "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
+        "AI_PROVIDER": "anthropic",
+        "PRO_MONTHLY_SCANS": "150"
+      },
+      "secrets": { "required": ["RESEND_API_KEY", "AI_KEY_SECRET"] }
+    },
+
+    // ---------------------------------------------------------------- production
+    "production": {
+      "name": "opensplit",
+      "workers_dev": false,
+      "routes": [{ "pattern": "opensplit.io", "custom_domain": true }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "opensplit-production",
+          // Set from `wrangler d1 create opensplit-production` (docs/self-hosting.md).
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts" }],
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }] },
+      "vars": {
+        "APP_ORIGIN": "https://opensplit.io",
+        "RP_ID": "opensplit.io",
+        "RP_NAME": "OpenSplit",
+        "EMAIL_TRANSPORT": "resend",
+        "DEV_TOOLS": "false",
+        "DEV_TRUST_REQUEST_ORIGIN": "false",
+        "EMAIL_FROM": "OpenSplit <hello@opensplit.io>",
+        "APPLE_TEAM_ID": "426324Q3LG",
+        "APPLE_SERVICES_ID": "io.opensplit.web",
+        "APPLE_BUNDLE_ID": "io.opensplit.app",
+        "APPLE_KEY_ID": "PV8Z5XV7B4",
+        "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
+        "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
+        "AI_PROVIDER": "anthropic",
+        "PRO_MONTHLY_SCANS": "150"
+      },
+      "secrets": {
+        "required": ["RESEND_API_KEY", "GOOGLE_CLIENT_SECRET", "APPLE_PRIVATE_KEY", "TURNSTILE_SECRET", "AI_KEY_SECRET"]
+      }
+    }
   }
-  // Secrets (never in this file): RESEND_API_KEY, GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY,
-  // TURNSTILE_SECRET. Locally they go in the gitignored .dev.vars; in production, `wrangler secret put`.
 }

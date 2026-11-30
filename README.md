@@ -8,16 +8,16 @@ Coming to [opensplit.io](https://opensplit.io). The product name, colors and app
 
 ## Status
 
-Early development. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
+Not launched yet. The web app and API work end to end locally. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
 | M0 | Repo setup, accounts, Splitwise feature walk-through | done |
-| M1 | Money math core, API, sign-in | not started |
-| M2 | Web app (all free Splitwise features) | not started |
-| M3 | Receipt split with AI scanning (own key), currency conversion, charts, search, backups, import | not started |
-| M4 | Cloudflare deploy, CI, self-hosting docs | not started |
-| M5 | Native iOS app (SwiftUI) | not started |
+| M1 | Money math core, API, sign-in | done |
+| M2 | Web app (all free Splitwise features) | done |
+| M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done (receipt model eval still to run) |
+| M4 | Cloudflare deploy config, CI, self-hosting docs | done, not deployed |
+| M5 | Native iOS app (SwiftUI) | in progress |
 | M6 | OpenSplit Pro billing (App Store, Google Play, Stripe) | after iOS is validated |
 | M7 | Native Android app (Jetpack Compose) | after billing |
 
@@ -54,7 +54,8 @@ Pro exists only to pay the App Store, Google Play and domain fees.
 | Part | Technology |
 | --- | --- |
 | Web | React, Vite, TypeScript, TanStack Router and Query, Tailwind |
-| API | Cloudflare Workers, Hono, D1 (SQLite) with Drizzle, R2, Durable Objects, Workers AI |
+| API | Cloudflare Workers, Hono, D1 (SQLite) with Drizzle, R2, Durable Objects |
+| AI receipts | Anthropic (Claude Sonnet 5.5, Opus 5.5 retry) or any OpenAI-compatible endpoint |
 | Email | [Resend](https://resend.com) |
 | iOS | SwiftUI, SwiftData |
 | Android | Jetpack Compose (planned) |
@@ -78,10 +79,16 @@ Requirements: Node 22+, pnpm 11, and Xcode for the iOS app.
 
 ```sh
 pnpm install
+pnpm dev     # http://localhost:5173
 pnpm test
 ```
 
-Local development needs no Cloudflare or Resend account. Wrangler runs D1 and R2 locally, and emails are printed to the console.
+Local development needs no Cloudflare or Resend account. Wrangler runs D1 and R2 locally, and emails are printed to the console. Optional local secrets are listed in [`apps/api/.dev.vars.example`](apps/api/.dev.vars.example).
+
+- [Architecture](docs/architecture.md)
+- [Self-hosting](docs/self-hosting.md)
+- [Contributing](CONTRIBUTING.md)
+- [Splitwise feature parity](docs/feature-parity.md)
 
 ## License
 
