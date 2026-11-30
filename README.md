@@ -12,29 +12,42 @@ Early development. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-so
 
 | Milestone | Scope | State |
 | --- | --- | --- |
-| M0 | Repo setup, Splitwise feature walk-through | in progress |
+| M0 | Repo setup, accounts, Splitwise feature walk-through | done |
 | M1 | Money math core, API, sign-in | not started |
 | M2 | Web app (all free Splitwise features) | not started |
-| M3 | Pro features, free: receipt scanning, itemization, currency conversion, charts, search, backups, import | not started |
+| M3 | Receipt split with AI scanning (own key), currency conversion, charts, search, backups, import | not started |
 | M4 | Cloudflare deploy, CI, self-hosting docs | not started |
 | M5 | Native iOS app (SwiftUI) | not started |
-| M6 | Native Android app (Jetpack Compose) | after iOS is validated |
+| M6 | OpenSplit Pro billing (App Store, Google Play, Stripe) | after iOS is validated |
+| M7 | Native Android app (Jetpack Compose) | after billing |
 
 ## Features
 
-Everything is free for everyone:
+Free for everyone:
 
 - Friends, groups (home, trip, couple, other) and non-group expenses
-- Split equally, by exact amounts, percentages, shares, adjustments, or item by item
+- Split equally, by exact amounts, percentages, shares, adjustments, reimbursement, or item by item
 - Multiple payers, recurring expenses, notes, comments, receipts and edit history
 - Simplify debts, settle up, and payment links (Venmo, PayPal, Cash App, Revolut, UPI, Monzo)
 - Unlimited expenses, no ads
-- Receipt scanning and itemization
+- Receipt split: everyone claims their own items on their own phone, with shared dishes, tax and tip
 - 100+ currencies with conversion
 - Charts, search and default split settings
 - CSV export, full JSON backup and restore, bank statement import (CSV/OFX/QFX)
 - Offline mode and real-time sync between devices
 - Sign in with a passkey, Apple or Google. OpenSplit never stores passwords
+
+### OpenSplit Pro (optional)
+
+AI receipt reading costs money for every scan, so it is the one paid option:
+
+- AI reads a receipt photo into items, and assigns items from a sentence
+  ("Sam had the burger, Ana and I shared the nachos").
+- **OpenSplit Pro**, $5/month. One Pro member unlocks AI scanning for everyone in their groups.
+- **Or bring your own key:** add an Anthropic or OpenAI key in settings and use it free, with no limit.
+- **Or self-host:** set one server key for every user of your copy.
+
+Pro exists only to pay the App Store, Google Play and domain fees.
 
 ## Stack
 
