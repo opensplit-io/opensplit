@@ -9,7 +9,9 @@ struct OpenSplitApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
-                .tint(Brand.primary)
+                .tint(Theme.banana)
+                // Banana yellow on black, like the icon. Yellow text on white is hard to read.
+                .preferredColorScheme(.dark)
         }
     }
 }

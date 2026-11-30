@@ -37,7 +37,7 @@ struct BalanceLabel: View {
                         Text(a.amount > 0 ? owedLabel : oweLabel).font(.caption2.weight(.medium)).textCase(.uppercase)
                         Text(Format.money(abs(a.amount), a.currency)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     }
-                    .foregroundStyle(a.amount > 0 ? Brand.owed : Brand.owe)
+                    .foregroundStyle(a.amount > 0 ? Theme.owed : Theme.owe)
                 }
             }
         }
@@ -51,9 +51,9 @@ struct GroupIcon: View {
         let symbol = ["home": "house.fill", "trip": "airplane", "couple": "heart.fill"][type] ?? "person.3.fill"
         Image(systemName: symbol)
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onBanana)
             .frame(width: 36, height: 36)
-            .background(Brand.primary.gradient, in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.bananaGradient, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -161,7 +161,7 @@ struct ExpenseRow: View {
                     Text(expense.isPayment ? (net > 0 ? "you paid" : "you got") : (net > 0 ? "you lent" : "you borrowed")).font(.caption2)
                     Text(Format.money(abs(net), expense.currency)).font(.subheadline.weight(.semibold)).monospacedDigit()
                 }
-                .foregroundStyle(net > 0 ? Brand.owed : Brand.owe)
+                .foregroundStyle(net > 0 ? Theme.owed : Theme.owe)
             } else {
                 Text(mine == nil ? "not involved" : "no balance").font(.caption).foregroundStyle(.secondary)
             }

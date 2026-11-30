@@ -24,7 +24,7 @@ struct FriendDetailView: View {
                     }
                     HStack {
                         Button { app.sheet = .settleUp(draft(detail)) } label: { Label("Settle up", systemImage: "arrow.left.arrow.right") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.banana)
                         if detail.balance.contains(where: { $0.amount > 0 }) {
                             Button { Task { await remind() } } label: { Label("Remind", systemImage: "bell") }
                                 .buttonStyle(.bordered)

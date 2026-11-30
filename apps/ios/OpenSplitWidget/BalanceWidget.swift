@@ -33,7 +33,7 @@ struct BalanceWidgetView: View {
             let lines = Array(snapshot.lines.prefix(family == .systemSmall ? 1 : 3))
             if lines.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Brand.primary)
+                    Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.banana)
                     Spacer()
                     Text("All settled up").font(.headline)
                 }
@@ -48,14 +48,14 @@ struct BalanceWidgetView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Brand.primary)
+                    Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.banana)
                     Spacer(minLength: 0)
                     ForEach(lines, id: \.currency) { line in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("You are owed").font(.caption2).foregroundStyle(.secondary)
                                 Text(formatMinor(line.owed, line.currency, exponent: line.exponent))
-                                    .font(.headline.monospacedDigit()).foregroundStyle(Brand.owed)
+                                    .font(.headline.monospacedDigit()).foregroundStyle(Theme.owed)
                                     .minimumScaleFactor(0.6).lineLimit(1)
                             }
                             if family != .systemSmall { Spacer() }
@@ -63,7 +63,7 @@ struct BalanceWidgetView: View {
                                 VStack(alignment: .trailing, spacing: 0) {
                                     Text("You owe").font(.caption2).foregroundStyle(.secondary)
                                     Text(formatMinor(line.owe, line.currency, exponent: line.exponent))
-                                        .font(.headline.monospacedDigit()).foregroundStyle(Brand.owe)
+                                        .font(.headline.monospacedDigit()).foregroundStyle(Theme.owe)
                                         .minimumScaleFactor(0.6).lineLimit(1)
                                 }
                             }
@@ -72,7 +72,7 @@ struct BalanceWidgetView: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("You owe").font(.caption2).foregroundStyle(.secondary)
                                 Text(formatMinor(line.owe, line.currency, exponent: line.exponent))
-                                    .font(.headline.monospacedDigit()).foregroundStyle(Brand.owe)
+                                    .font(.headline.monospacedDigit()).foregroundStyle(Theme.owe)
                                     .minimumScaleFactor(0.6).lineLimit(1)
                             }
                         }
@@ -82,7 +82,7 @@ struct BalanceWidgetView: View {
             }
         } else {
             VStack(alignment: .leading) {
-                Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Brand.primary)
+                Text(Brand.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.banana)
                 Spacer()
                 Text("Open the app to see your balance.").font(.caption)
             }

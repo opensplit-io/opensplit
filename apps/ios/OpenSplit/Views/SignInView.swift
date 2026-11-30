@@ -16,9 +16,11 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 28) {
                 VStack(spacing: 10) {
-                    Image(systemName: "divide.circle.fill")
-                        .font(.system(size: 72))
-                        .foregroundStyle(Brand.primary)
+                    Image("BrandMark")
+                        .resizable()
+                        .frame(width: 96, height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .shadow(color: Theme.banana.opacity(0.35), radius: 18, y: 4)
                         .accessibilityHidden(true)
                     Text(Brand.name).font(.largeTitle.bold())
                     Text(Brand.tagline)
@@ -74,7 +76,7 @@ struct SignInView: View {
                         HStack {
                             TextField("Name", text: $demoName).textFieldStyle(.roundedBorder)
                             Button("Demo sign-in") { run { try await Auth.demo(name: demoName) } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.banana)
                                 .disabled(demoName.trimmed.isEmpty || busy)
                         }
                     }

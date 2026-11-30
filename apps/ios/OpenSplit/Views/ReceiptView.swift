@@ -90,7 +90,7 @@ struct ReceiptView: View {
     private func content(_ r: Receipt) -> some View {
         let saved = r.status == "saved"
         if saved {
-            Section { Label("This receipt is saved as an expense.", systemImage: "checkmark.circle.fill").foregroundStyle(Brand.owed) }
+            Section { Label("This receipt is saved as an expense.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.owed) }
         } else {
             Section {
                 HStack(spacing: 12) {
@@ -139,8 +139,8 @@ struct ReceiptView: View {
                                         Text(person.id == meId ? "You" : person.firstName)
                                     }
                                     .padding(.vertical, 4).padding(.leading, 4).padding(.trailing, 10)
-                                    .background(active == person.id ? Brand.primary : Color.secondary.opacity(0.12), in: Capsule())
-                                    .foregroundStyle(active == person.id ? .white : .primary)
+                                    .background(active == person.id ? Theme.banana : Color.secondary.opacity(0.12), in: Capsule())
+                                    .foregroundStyle(active == person.id ? Theme.onBanana : .primary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(active == person.id ? .isSelected : [])
@@ -182,7 +182,7 @@ struct ReceiptView: View {
                     }
                 }
                 ProgressView(value: r.subtotal > 0 ? Double(r.subtotal - r.unclaimed) / Double(r.subtotal) : 0)
-                    .tint(Brand.primary)
+                    .tint(Theme.banana)
                 Text(r.unclaimed > 0 ? "\(Format.money(r.unclaimed, r.currency)) not claimed yet" : "Everything is claimed. Total \(Format.money(r.grandTotal, r.currency)).")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: {
@@ -230,7 +230,7 @@ struct ReceiptView: View {
             Text(Format.money(item.amount, r.currency)).monospacedDigit().foregroundStyle(.primary)
         }
         .padding(.vertical, 2)
-        .listRowBackground(mine != nil ? Brand.primary.opacity(0.12) : nil)
+        .listRowBackground(mine != nil ? Theme.banana.opacity(0.12) : nil)
         .accessibilityAddTraits(mine != nil ? .isSelected : [])
     }
 
@@ -361,7 +361,7 @@ struct ReceiptShareView: View {
                 .padding(12)
                 .background(.white, in: RoundedRectangle(cornerRadius: 16))
             ShareLink(item: url) { Label("Share the link", systemImage: "square.and.arrow.up") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.banana)
         }
         .padding()
         .navigationTitle("Claim on your own phone")

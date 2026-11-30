@@ -209,7 +209,7 @@ struct ExpenseFormView: View {
                                 AvatarView(name: friend.user.name, id: friend.id, size: 26)
                                 Text(friend.user.name).foregroundStyle(.primary)
                                 Spacer()
-                                if friendIds.contains(friend.id) { Image(systemName: "checkmark").foregroundStyle(Brand.primary) }
+                                if friendIds.contains(friend.id) { Image(systemName: "checkmark").foregroundStyle(Theme.banana) }
                             }
                         }
                     }
@@ -312,7 +312,7 @@ struct ExpenseFormView: View {
                             Spacer()
                             Text(line.net == 0 ? "settled" : (line.net > 0 ? "+" : "−") + Format.money(abs(line.net), currency))
                                 .monospacedDigit()
-                                .foregroundStyle(line.net > 0 ? Brand.owed : line.net < 0 ? Brand.owe : .secondary)
+                                .foregroundStyle(line.net > 0 ? Theme.owed : line.net < 0 ? Theme.owe : .secondary)
                         }
                     }
                 case .failure(let failure):

@@ -50,7 +50,7 @@ struct TotalsView: View {
             if balances.totals.isEmpty {
                 Label("You are all settled up.", systemImage: "checkmark.circle.fill")
                     .font(.headline)
-                    .foregroundStyle(Brand.owed)
+                    .foregroundStyle(Theme.owed)
             }
             ForEach(balances.totals, id: \.currency) { total in
                 HStack(alignment: .firstTextBaseline) {
@@ -58,14 +58,14 @@ struct TotalsView: View {
                         Text("You owe").font(.caption).foregroundStyle(.secondary)
                         Text(Format.money(total.owe, total.currency))
                             .font(.title3.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(total.owe > 0 ? Brand.owe : .secondary)
+                            .foregroundStyle(total.owe > 0 ? Theme.owe : .secondary)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("You are owed").font(.caption).foregroundStyle(.secondary)
                         Text(Format.money(total.owed, total.currency))
                             .font(.title3.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(total.owed > 0 ? Brand.owed : .secondary)
+                            .foregroundStyle(total.owed > 0 ? Theme.owed : .secondary)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -133,7 +133,7 @@ struct GroupsView: View {
                 } description: {
                     Text("Make a group for your home, a trip, or anything you share.")
                 } actions: {
-                    Button("New group") { app.sheet = .newGroup }.buttonStyle(.borderedProminent)
+                    Button("New group") { app.sheet = .newGroup }.buttonStyle(.banana)
                 }
             }
         }
@@ -167,7 +167,7 @@ struct FriendsView: View {
                 } description: {
                     Text("Add people you share costs with. They do not need an account.")
                 } actions: {
-                    Button("Add friends") { app.sheet = .addFriend }.buttonStyle(.borderedProminent)
+                    Button("Add friends") { app.sheet = .addFriend }.buttonStyle(.banana)
                 }
             }
         }
@@ -245,13 +245,13 @@ struct ActivityRow: View {
                 if let detail = line.detail {
                     Text(detail)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(line.tone == .owed ? Brand.owed : line.tone == .owe ? Brand.owe : .secondary)
+                        .foregroundStyle(line.tone == .owed ? Theme.owed : line.tone == .owe ? Theme.owe : .secondary)
                 }
                 Text(Format.relative(item.createdAt)).font(.caption).foregroundStyle(.secondary)
             }
             if !item.read {
                 Spacer(minLength: 0)
-                Circle().fill(Brand.primary).frame(width: 8, height: 8).accessibilityLabel("New")
+                Circle().fill(Theme.banana).frame(width: 8, height: 8).accessibilityLabel("New")
             }
         }
         .padding(.vertical, 2)
@@ -276,7 +276,7 @@ struct ProSection: View {
                         Text("You have Pro.")
                     }
                 } icon: {
-                    Image(systemName: "sparkles").foregroundStyle(Brand.primary)
+                    Image(systemName: "sparkles").foregroundStyle(Theme.banana)
                 }
                 if let ai {
                     Text("\(ai.used) of \(ai.quota) receipt scans used this month.").foregroundStyle(.secondary)

@@ -70,7 +70,7 @@ struct GroupDetailView: View {
         }
         HStack {
             Button { app.sheet = .settleUp(SettleDraft(groupId: group.id)) } label: { Label("Settle up", systemImage: "arrow.left.arrow.right") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.banana)
             Button { Task { await startReceipt() } } label: { Label("Split a receipt", systemImage: "receipt") }
                 .buttonStyle(.bordered)
                 .disabled(startingReceipt)
@@ -80,14 +80,14 @@ struct GroupDetailView: View {
 
     private func receiptRow(_ receipt: Receipt) -> some View {
         HStack {
-            Image(systemName: "receipt").foregroundStyle(Brand.primary)
+            Image(systemName: "receipt").foregroundStyle(Theme.banana)
             VStack(alignment: .leading) {
                 Text(receipt.merchant ?? "Receipt").foregroundStyle(.primary)
                 Text(receipt.items.isEmpty ? "no items yet" : receipt.unclaimed > 0 ? "\(Format.money(receipt.unclaimed, receipt.currency)) not claimed" : "ready to save")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text("Open").font(.caption.weight(.semibold)).foregroundStyle(Brand.primary)
+            Text("Open").font(.caption.weight(.semibold)).foregroundStyle(Theme.banana)
         }
     }
 

@@ -27,7 +27,12 @@ targets:
     platform: iOS
     sources:
       - path: OpenSplit
-        excludes: ["*.storekit"]
+        excludes: ["*.storekit", "AppIcon.icon", "AppIcon.icon/**"]
+      # The Liquid Glass app icon (Icon Composer document, from
+      # scripts/make-glass-icon.py). Needs Xcode 26 or later.
+      - path: OpenSplit/AppIcon.icon
+        type: file
+        buildPhase: resources
       - Shared
     dependencies:
       - package: MoneyCore

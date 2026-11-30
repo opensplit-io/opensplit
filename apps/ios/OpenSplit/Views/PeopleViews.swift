@@ -141,7 +141,7 @@ struct JoinGroupView: View {
     var body: some View {
         VStack(spacing: 20) {
             if let info {
-                Image(systemName: "person.3.fill").font(.system(size: 48)).foregroundStyle(Brand.primary)
+                Image(systemName: "person.3.fill").font(.system(size: 48)).foregroundStyle(Theme.banana)
                 Text("Join “\(info.group.name)”").font(.title2.bold()).multilineTextAlignment(.center)
                 Text("\(info.inviter.name) invited you. \(info.group.memberCount) people are in this group.")
                     .multilineTextAlignment(.center)
@@ -149,7 +149,7 @@ struct JoinGroupView: View {
                 Button { Task { await join() } } label: {
                     Text("Join the group").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.banana)
                 .disabled(joining)
             } else if let error {
                 ContentUnavailableView("Invite not valid", systemImage: "link.badge.plus", description: Text(error))
