@@ -34,7 +34,7 @@ Everything is free for everyone:
 - Charts, search and default split settings
 - CSV export, full JSON backup and restore, bank statement import (CSV/OFX/QFX)
 - Offline mode and real-time sync between devices
-- Sign in with email link or code, password, passkey, Apple or Google
+- Sign in with a passkey, Apple or Google. OpenSplit never stores passwords
 
 ## Stack
 

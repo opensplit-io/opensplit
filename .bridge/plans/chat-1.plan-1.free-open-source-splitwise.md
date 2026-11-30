@@ -20,7 +20,17 @@ The project folder is empty and is not a git repo yet. The plan is **XL**, so I 
 - Identifiers: iOS bundle id `io.opensplit.app`, Apple Services ID (web sign-in) `io.opensplit.web`, Android application id `io.opensplit.app`, email sender `hello@opensplit.io`.
 - License: MIT.
 - Mobile: SwiftUI now. Jetpack Compose later.
-- Sign-in: email magic link / one-time code, email + password, Apple, Google and passkeys.
+- Sign-in: **Sign in with Apple, Sign in with Google and passkeys only. OpenSplit never stores a password or a password hash.** There is no password field anywhere, in any app.
+
+## Sign-in design (no passwords)
+- **Apple and Google:** standard OAuth / OpenID Connect. The server verifies the ID token and links the account by its `sub`.
+- **Passkeys (WebAuthn):** discoverable credentials, user verification required. Server side uses `@simplewebauthn/server`. iOS uses `ASAuthorizationPlatformPublicKeyCredentialProvider` with the associated domain `webcredentials:opensplit.io`, so the Worker serves `/.well-known/apple-app-site-association`.
+- **Email confirms a passkey, nothing else.** To create an account with a passkey, the user types an email address. Resend sends a 6-digit code. After the code is correct, the browser or the phone creates the passkey, and only then does the server start a session. An email code alone never signs anyone in.
+- **A new device:** sign in with a passkey that syncs (iCloud Keychain, Google Password Manager), or with Apple or Google, then add a passkey. If the user has no other way in, an email code allows them to register a new passkey.
+- **Account recovery:** the email code is the recovery path. This makes the mailbox the root of trust, the same as for most apps. A user can turn on "recovery only with Apple or Google" in settings to remove the email path.
+- **Email codes:** single use, valid for 10 minutes, stored only as a SHA-256 hash, 5 attempts at most, and rate limited per address and per IP. Turnstile protects the "send code" form.
+- **Linking:** a verified email that matches links Apple, Google and passkeys to one user. Apple "Hide My Email" relay addresses do not match, so Settings can link methods by hand.
+- **A guard against passwords:** a schema test fails if any column name contains `password`, so a later change cannot add one by mistake.
 
 ## Architecture
 
@@ -86,7 +96,7 @@ In M0, I will write `docs/feature-parity.md` from a live walk-through of Splitwi
 - Converted totals use the stored rate for that date and show "approx." text. The original amounts never change.
 
 ## Data model (D1, short form)
-`users`, `identities` (apple/google subject), `passwords` (PBKDF2-SHA256 through WebCrypto), `passkeys`, `sessions`, `email_codes`, `friendships`, `groups`, `group_members`, `expenses` (a payment is an expense with `is_payment` set), `expense_shares` (paid/owed per user), `expense_items` (itemization), `comments`, `activities` + `activity_reads`, `changes` (sync feed), `invites`, `push_tokens`, `notification_prefs`, `fx_rates`, `import_batches`.
+`users`, `identities` (apple/google subject), `passkeys` (credential id, public key, sign count, transports), `sessions`, `email_codes` (hashed, short-lived, for passkey confirmation only), `friendships`, `groups`, `group_members`, `expenses` (a payment is an expense with `is_payment` set), `expense_shares` (paid/owed per user), `expense_items` (itemization), `comments`, `activities` + `activity_reads`, `changes` (sync feed), `invites`, `push_tokens`, `notification_prefs`, `fx_rates`, `import_batches`.
 
 Every API query checks group or friendship membership in one shared guard. Tests cover access by non-members.
 
@@ -116,7 +126,7 @@ For M0, I will ask for computer use. Then I will open splitwise.com in your brow
 ## What you need to provide
 The setup section above creates most of this with you. You pay for or approve:
 - The `opensplit.io` registration through Cloudflare Registrar (at cost). The passkey RP ID is `opensplit.io`.
-- The Workers Paid plan ($5/month). Password hashing needs more CPU time than the free plan gives.
+- Possibly the Workers Paid plan ($5/month). With no password hashing, the free plan may be enough. We check the real CPU and request numbers in M4 before we decide.
 - Resend on the free plan (3,000 emails/month, 100/day) to start.
 - The Apple Developer Program ($99/year), if you do not have it already.
 - A GitHub repo for the open-source release (I can create it when you give me access).
@@ -145,7 +155,7 @@ None of these are needed for local dev. Locally, the build uses wrangler dev wit
 - [ ] M0: Ask for Desktop access; walk splitwise.com (read-only, ask before adding test data); save screenshots to scratch folder; write docs/feature-parity.md with every screen, field, split type, setting and Pro feature
 - [ ] M1: packages/core - currency table (ISO 4217 exponents), integer money, split engines (equal/subset, exact, percent, shares, adjustment, itemized), multi-payer, balances, simplify-debts per currency, recurrence dates, CSV; packages/test-vectors JSON + Vitest runner
 - [ ] M1: apps/api Hono Worker + Drizzle D1 schema and migrations for all tables listed in the plan; shared membership guard
-- [ ] M1: Auth - email OTP/magic link, email+password (PBKDF2 WebCrypto), Sign in with Apple, Google OAuth, passkeys (@simplewebauthn/server); cookie sessions for web, bearer tokens for iOS; Turnstile on signup; EmailTransport interface with Resend (fetch to api.resend.com) and console implementations
+- [ ] M1: Auth - Sign in with Apple, Google OAuth, passkeys (@simplewebauthn/server) with email-code confirmation for new passkeys and recovery only (no password storage, no email-only login); AASA file for webcredentials; schema test that rejects any password column; cookie sessions for web, bearer tokens for iOS; Turnstile on the send-code form; EmailTransport interface with Resend (fetch to api.resend.com) and console implementations
 - [ ] M1: API for users, friends (placeholder users + claim), groups, invites, expenses, payments, comments, activity, edit history, delete/restore, sync feed with cursor; Durable Object per group for live pings; vitest-pool-workers tests incl. non-member access
 - [ ] M2: apps/web with Vite + @cloudflare/vite-plugin, TanStack Router/Query, Tailwind, i18next, dark mode, auth screens, dashboard (total, owe, owed), friend and group pages, activity feed
 - [ ] M2: Add/edit expense with all split types, multi-payer, live split preview and remaining bar, categories, notes, receipt attach, repeat; one-line quick add and Cmd-K; undo toasts
@@ -158,5 +168,5 @@ None of these are needed for local dev. Locally, the build uses wrangler dev wit
 - [ ] M3: Cron for recurring expenses and digest emails, React Email templates sent through Resend, notification fan-out, web offline outbox (IndexedDB)
 - [ ] M4: wrangler envs (staging workers.dev, prod custom domain), D1/R2/DO/AI bindings, RESEND_API_KEY secret and EMAIL_FROM var per env, GitHub Actions CI (lint, typecheck, tests, deploy), docs/self-hosting.md, docs/architecture.md, CONTRIBUTING.md
 - [ ] M5: apps/ios XcodeGen project; Swift package MoneyCore ported from packages/core passing shared test vectors in XCTest; brand constants generated from brand.json
-- [ ] M5: SwiftUI screens matching web parity; SwiftData cache + outbox sync; Sign in with Apple, passkeys, Google via ASWebAuthenticationSession, email/password/OTP; VisionKit receipt capture; APNs registration; balance widget
+- [ ] M5: SwiftUI screens matching web parity; SwiftData cache + outbox sync; Sign in with Apple, passkeys (with email-code confirmation), Google via ASWebAuthenticationSession; VisionKit receipt capture; APNs registration; balance widget
 - [ ] M5: Validate on iOS simulator with the user (Desktop access); fix gaps against feature-parity.md; prepare TestFlight notes. Android goes to a separate plan after this.
