@@ -1,7 +1,7 @@
 import { CURRENCIES } from '@opensplit/core';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { KeyRound, LogOut, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
+import { KeyRound, LogOut, Monitor, Moon, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useApp } from '../components/app-context';
 import { PageHeader } from '../components/layout';
@@ -12,7 +12,7 @@ import { messageFor } from '../lib/errors';
 import { relativeTime } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { addPasskey, browserSupportsWebAuthn, wasCancelled } from '../lib/passkey';
-import { queryClient, refreshAll, useProviders } from '../lib/query';
+import { queryClient, refreshAll, useAiStatus, useProviders } from '../lib/query';
 import { getTheme, setTheme, type Theme } from '../lib/theme';
 import type { Me, PaymentHandles } from '../lib/types';
 
@@ -25,6 +25,7 @@ export function SettingsPage() {
       <Profile me={me} />
       <PaymentApps me={me} />
       <SignInMethods me={me} />
+      <AiSettings />
       <Notifications />
       <Appearance />
       <SignOut />
@@ -261,6 +262,114 @@ function SignInMethods({ me }: { me: Me }) {
               onChange={(value) => void run('recovery', () => api('/api/auth/recovery', { method: 'PUT', json: { emailRecoveryDisabled: value } }))}
             />
           </div>
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * Receipt reading: Pro status and this month's scans, or your own AI key.
+ * The key is sent once, checked by the server, stored encrypted, and only a
+ * short hint ever comes back.
+ */
+function AiSettings() {
+  const t = useT();
+  const toast = useToast();
+  const status = useAiStatus(null);
+  const [provider, setProvider] = useState<'anthropic' | 'openai'>('anthropic');
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const data = status.data;
+
+  const saveKey = async (event: FormEvent) => {
+    event.preventDefault();
+    if (key.trim().length < 20) return;
+    setBusy('save');
+    setError(null);
+    try {
+      await api('/api/ai/key', { method: 'PUT', json: { provider, apiKey: key.trim() } });
+      setKey('');
+      await queryClient.invalidateQueries({ queryKey: ['ai'] });
+      toast.show(t('settings.keySaved', 'Key saved. Receipt reading now uses your key.'));
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeKey = async (which: 'anthropic' | 'openai') => {
+    setBusy(which);
+    setError(null);
+    try {
+      await api(`/api/ai/key/${which}`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['ai'] });
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Section
+      title={t('settings.ai', 'Receipt reading (AI)')}
+      body={t('settings.aiBody', 'Typing items and splitting a receipt are free. Reading a receipt photo with AI needs Pro, or your own Anthropic or OpenAI key. One Pro member unlocks it for their groups.')}
+    >
+      {status.isPending ? (
+        <PageLoading />
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">
+            <Sparkles className="size-5 text-brand-600" />
+            <span className="flex-1">
+              {data?.pro
+                ? t('settings.proOn', 'You have Pro: {{used}} of {{quota}} scans used this month.', { used: data.used, quota: data.quota })
+                : t('settings.proOff', 'You do not have Pro. Pro ($5 a month) comes with the phone apps.')}
+            </span>
+          </div>
+          {(data?.keys ?? []).length > 0 && (
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {data!.keys.map((k) => (
+                <li key={k.provider} className="flex items-center gap-3 py-2 text-sm">
+                  <KeyRound className="size-5 text-zinc-400" />
+                  <span className="flex-1">
+                    <span className="font-medium">{k.provider === 'anthropic' ? 'Anthropic' : 'OpenAI'}</span>
+                    <span className="ml-2 font-mono text-xs text-zinc-500">{k.hint}</span>
+                  </span>
+                  <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} busy={busy === k.provider} onClick={() => void removeKey(k.provider)}>
+                    {t('common.remove', 'Remove')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form onSubmit={(e) => void saveKey(e)} className="flex flex-col gap-2 sm:flex-row">
+            <Select aria-label={t('settings.aiProvider', 'AI provider')} value={provider} onChange={(e) => setProvider(e.target.value as 'anthropic' | 'openai')} className="sm:w-36">
+              <option value="anthropic">Anthropic</option>
+              <option value="openai">OpenAI</option>
+            </Select>
+            {/* A text field, not type="password": OpenSplit has no password fields, and a
+                password manager would otherwise offer to save the API key as a login. */}
+            <Input
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              data-1p-ignore
+              data-lpignore="true"
+              aria-label={t('settings.aiKey', 'Your API key')}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+            />
+            <Button type="submit" busy={busy === 'save'} disabled={key.trim().length < 20}>
+              {t('settings.aiUseKey', 'Use my key')}
+            </Button>
+          </form>
+          <p className="text-xs text-zinc-500">{t('settings.aiKeyNote', 'Your key is checked, then stored encrypted. It is used only for your own scans and never shown again.')}</p>
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Copy, Download, HandCoins, Link2, LogOut, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Copy, Download, HandCoins, Link2, LogOut, Plus, ReceiptText, Settings, Trash2, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useApp } from '../components/app-context';
 import { ExpenseList } from '../components/expense-list';
@@ -10,8 +10,8 @@ import { api, ApiError } from '../lib/api';
 import { messageFor } from '../lib/errors';
 import { money } from '../lib/format';
 import { useT } from '../lib/i18n';
-import { refreshAll, useGroup, useGroupExpenses } from '../lib/query';
-import type { Group, User } from '../lib/types';
+import { refreshAll, useGroup, useGroupExpenses, useOpenReceipts } from '../lib/query';
+import type { Group, Receipt, User } from '../lib/types';
 import { GROUP_ICONS, GroupForm } from './groups';
 
 type Tab = 'expenses' | 'balances' | 'whiteboard' | 'deleted';
@@ -24,6 +24,18 @@ export function GroupPage() {
   const expenses = useGroupExpenses(groupId);
   const [tab, setTab] = useState<Tab>('expenses');
   const [dialog, setDialog] = useState<'settings' | 'members' | 'invite' | null>(null);
+  const openReceipts = useOpenReceipts(groupId);
+  const navigate = useNavigate();
+  const [startingReceipt, setStartingReceipt] = useState(false);
+  const startReceipt = async () => {
+    setStartingReceipt(true);
+    try {
+      const receipt = await api<Receipt>('/api/receipts', { json: { groupId } });
+      await navigate({ to: '/receipts/$receiptId', params: { receiptId: receipt.id } });
+    } finally {
+      setStartingReceipt(false);
+    }
+  };
 
   if (group.isPending) return <PageLoading />;
   if (!group.data) {
@@ -75,6 +87,9 @@ export function GroupPage() {
             <Button variant="owe" icon={<HandCoins className="size-4" />} onClick={() => settleUp({ groupId })}>
               {t('settle.title', 'Settle up')}
             </Button>
+            <Button icon={<ReceiptText className="size-4" />} busy={startingReceipt} onClick={() => void startReceipt()}>
+              {t('receipt.start', 'Split a receipt')}
+            </Button>
             <IconButton label={t('group.members', 'Members')} onClick={() => setDialog('members')}>
               <UserPlus className="size-5" />
             </IconButton>
@@ -84,6 +99,33 @@ export function GroupPage() {
           </>
         }
       />
+
+      {(openReceipts.data ?? []).length > 0 && (
+        <div className="mb-4 space-y-2">
+          {openReceipts.data!.map((receipt) => (
+            <Link
+              key={receipt.id}
+              to="/receipts/$receiptId"
+              params={{ receiptId: receipt.id }}
+              className="flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5 text-sm ring-1 ring-brand-500/20 hover:bg-brand-100 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
+            >
+              <ReceiptText className="size-5 text-brand-600 dark:text-brand-200" />
+              <span className="flex-1">
+                <span className="font-medium">{receipt.merchant ?? t('receipt.title', 'Split a receipt')}</span>
+                <span className="text-zinc-500">
+                  {' · '}
+                  {receipt.items.length > 0
+                    ? receipt.unclaimed > 0
+                      ? t('receipt.openLeft', 'claiming, {{amount}} left', { amount: money(receipt.unclaimed, receipt.currency) })
+                      : t('receipt.openReady', 'ready to save')
+                    : t('receipt.openEmpty', 'no items yet')}
+                </span>
+              </span>
+              <span className="text-xs font-medium text-brand-700 dark:text-brand-200">{t('receipt.open', 'Open')}</span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <Segmented
         className="mb-4"

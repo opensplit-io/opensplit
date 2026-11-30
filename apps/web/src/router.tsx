@@ -10,6 +10,7 @@ import { GroupPage } from './pages/group';
 import { GroupsPage } from './pages/groups';
 import { InvitePage } from './pages/invite';
 import { NotFoundPage } from './pages/not-found';
+import { ReceiptPage } from './pages/receipt';
 import { SettingsPage } from './pages/settings';
 import { SignInPage } from './pages/sign-in';
 
@@ -30,11 +31,12 @@ const activity = createRoute({ getParentRoute: () => app, path: '/activity', com
 const all = createRoute({ getParentRoute: () => app, path: '/expenses', component: AllExpensesPage });
 const settings = createRoute({ getParentRoute: () => app, path: '/settings', component: SettingsPage });
 const charts = createRoute({ getParentRoute: () => app, path: '/charts', component: ChartsPage });
+const receipt = createRoute({ getParentRoute: () => app, path: '/receipts/$receiptId', component: ReceiptPage });
 
 const routeTree = rootRoute.addChildren([
   signIn,
   invite,
-  app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, settings]),
+  app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, receipt, settings]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });

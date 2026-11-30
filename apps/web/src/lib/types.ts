@@ -120,6 +120,46 @@ export interface Friend extends User {
   groups: { groupId: string | null; currency: string; amount: number }[];
 }
 
+export interface ReceiptExtra {
+  kind: 'tax' | 'tip' | 'service' | 'discount' | 'other';
+  amount?: string;
+  percent?: string;
+}
+
+export interface Receipt {
+  id: string;
+  groupId: string | null;
+  expenseId: string | null;
+  createdBy: string;
+  status: 'draft' | 'reading' | 'claiming' | 'saved' | 'failed';
+  hasImage: boolean;
+  currency: string;
+  merchant: string | null;
+  receiptDate: string | null;
+  printedTotal: number | null;
+  reconciled: boolean | null;
+  version: number;
+  people: User[];
+  items: { id: string; name: string; amount: number; quantity: number; claims: { userId: string; weight: string }[] }[];
+  extras: ReceiptExtra[];
+  subtotal: number;
+  extrasTotal: number;
+  grandTotal: number;
+  unclaimed: number;
+  /** True when every item is claimed and the shares are final. */
+  exact: boolean;
+  shares: { userId: string; items: number; total: number }[];
+}
+
+export interface AiStatus {
+  pro: boolean;
+  quota: number;
+  used: number;
+  spentMicros: number;
+  keys: { provider: 'anthropic' | 'openai'; hint: string; model: string | null; createdAt: number }[];
+  availability: { available: boolean; reason: string | null; via: 'own' | 'server' | 'operator' | 'sponsor' | null };
+}
+
 export interface Balances {
   totals: { currency: string; owe: number; owed: number; net: number }[];
   /** All currencies in the user's default, at the latest rates (only when there are several). */

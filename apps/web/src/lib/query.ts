@@ -2,7 +2,9 @@ import { QueryClient, useQuery } from '@tanstack/react-query';
 import { api, ApiError } from './api';
 import type {
   ActivityItem,
+  AiStatus,
   Balances,
+  Receipt,
   Comment,
   Expense,
   Friend,
@@ -97,6 +99,23 @@ export const useHistory = (id: string, enabled: boolean) =>
     queryKey: ['history', id],
     queryFn: async () => (await api<{ history: HistoryEntry[] }>(`/api/expenses/${encodeURIComponent(id)}/history`)).history,
     enabled,
+  });
+
+export const useReceipt = (id: string) =>
+  useQuery({ queryKey: ['receipt', id], queryFn: () => api<Receipt>(`/api/receipts/${encodeURIComponent(id)}`) });
+
+/** Open (unsaved) receipts, for one group or all of the user's. */
+export const useOpenReceipts = (groupId: string | null) =>
+  useQuery({
+    queryKey: ['receipts', groupId],
+    queryFn: async () => (await api<{ receipts: Receipt[] }>(`/api/receipts${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''}`)).receipts,
+  });
+
+/** Pro status, quota and whether AI can be used in this group (or outside groups). */
+export const useAiStatus = (groupId: string | null) =>
+  useQuery({
+    queryKey: ['ai', groupId],
+    queryFn: () => api<AiStatus>(`/api/ai/status${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''}`),
   });
 
 export const useActivity = () =>

@@ -13,18 +13,24 @@ export class ApiError extends Error {
 export interface RequestOptions {
   method?: string;
   json?: unknown;
+  /** A raw body (a photo upload), sent with `contentType`. */
+  body?: Blob;
+  contentType?: string;
   signal?: AbortSignal;
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const init: RequestInit = {
-    method: options.method ?? (options.json !== undefined ? 'POST' : 'GET'),
+    method: options.method ?? (options.json !== undefined || options.body !== undefined ? 'POST' : 'GET'),
     credentials: 'same-origin',
     signal: options.signal ?? null,
   };
   if (options.json !== undefined) {
     init.headers = { 'Content-Type': 'application/json' };
     init.body = JSON.stringify(options.json);
+  } else if (options.body !== undefined) {
+    init.headers = { 'Content-Type': options.contentType ?? options.body.type };
+    init.body = options.body;
   }
   let response: Response;
   try {
