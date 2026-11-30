@@ -61,8 +61,8 @@ WIDEST = 0.56           # where along the fruit it is widest
 STEM_W = 0.034          # half-width of the stem and of the blunt tip
 GAP = 0.016             # width of every hollow line
 TIP_CUT = 0.045         # where the dark tip is cut off
-ROTATE = -14            # turn of the whole mark: the tip bottom left, the stem at the top
-SIZE = 640              # the mark's longer side on the 1024 canvas
+ROTATE = 1              # turn of the whole mark (degrees, clockwise): the stem at the top
+SIZE = 680              # the mark's longer side on the 1024 canvas
 
 # Hollow ridge lines: (position across the fruit, -1 inner edge .. +1 outer back,
 # start and end along the spine, half-width).
