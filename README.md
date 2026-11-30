@@ -1,10 +1,10 @@
-# NAME_PLACEHOLDER
+# OpenSplit
 
 > Split expenses with friends. Every feature, free forever.
 
-NAME_PLACEHOLDER is a free, open-source app for sharing bills with friends, housemates, partners and travel groups. It does everything Splitwise does — including every Splitwise Pro feature — with **no daily expense limit, no ads and no paywall**.
+OpenSplit is a free, open-source app for sharing bills with friends, housemates, partners and travel groups. It does everything Splitwise does — including every Splitwise Pro feature — with **no daily expense limit, no ads and no paywall**.
 
-> The name is a placeholder. The product name, colors and app identifiers live in one file: [`packages/brand/brand.json`](packages/brand/brand.json).
+Coming to [opensplit.io](https://opensplit.io). The product name, colors and app identifiers live in one file: [`packages/brand/brand.json`](packages/brand/brand.json).
 
 ## Status
 

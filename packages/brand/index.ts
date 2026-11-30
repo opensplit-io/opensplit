@@ -6,6 +6,7 @@ export interface Brand {
   tagline: string;
   description: string;
   domain: string;
+  webUrl: string;
   supportEmail: string;
   email: { fromName: string; fromAddress: string };
   colors: {
@@ -18,11 +19,12 @@ export interface Brand {
     backgroundDark: string;
   };
   ios: { bundleId: string; appGroup: string; urlScheme: string };
+  apple: { servicesId: string };
   android: { applicationId: string };
   repository: string;
 }
 
 export const brand: Brand = data;
 
-/** The default "From" header for outgoing email, e.g. `NAME <hello@example.com>`. */
+/** The default "From" header for outgoing email, e.g. `OpenSplit <hello@opensplit.io>`. */
 export const emailFrom = `${brand.email.fromName} <${brand.email.fromAddress}>`;

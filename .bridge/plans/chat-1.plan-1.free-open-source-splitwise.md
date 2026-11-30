@@ -11,12 +11,13 @@ _Size: XL · Areas: Frontend, Backend, Database, API, Infra, Mobile, Docs, Tests
 - Runs fully on Cloudflare with an MIT license, and anyone can host their own copy
 - The app name lives in one config file, so a rename later is a one-line change
 
-# NAME_PLACEHOLDER: a free, open-source Splitwise
+# OpenSplit: a free, open-source Splitwise
 
 The project folder is empty and is not a git repo yet. The plan is **XL**, so I will build it in milestones (M0-M5). Each milestone ends with a working state that you can review. Android (M6) is a separate plan, made after you validate iOS.
 
 ## Decisions (from your answers)
-- Name: `NAME_PLACEHOLDER`. It is defined once in `packages/brand/brand.json` (name, tagline, colors, bundle id, domain). The web app, emails and iOS build all read the name from that file.
+- Name: **OpenSplit**, domain **opensplit.io**. It is defined once in `packages/brand/brand.json` (name, tagline, colors, bundle id, domain). The web app, emails and iOS build all read the name from that file.
+- Identifiers: iOS bundle id `io.opensplit.app`, Apple Services ID (web sign-in) `io.opensplit.web`, Android application id `io.opensplit.app`, email sender `hello@opensplit.io`.
 - License: MIT.
 - Mobile: SwiftUI now. Jetpack Compose later.
 - Sign-in: email magic link / one-time code, email + password, Apple, Google and passkeys.
@@ -89,21 +90,41 @@ In M0, I will write `docs/feature-parity.md` from a live walk-through of Splitwi
 
 Every API query checks group or friendship membership in one shared guard. Tests cover access by non-members.
 
+## Accounts and services setup (computer use, before the research step)
+I do the clicks on your computer. You type passwords, 2FA codes and card details, and you confirm each payment before I click buy.
+
+1. **Cloudflare:** sign in or create the account. Register `opensplit.io` with Cloudflare Registrar, so DNS, Workers and the domain are in one account. I show you the price before checkout.
+2. **Resend:** create the account, add `opensplit.io` as a sending domain, add its DNS records (SPF, DKIM, MX for bounces) in Cloudflare, and wait for "Verified". Create an API key that can only send.
+3. **Google:** create a Google Cloud project "OpenSplit". Set the OAuth consent screen (name, logo later, support email, `opensplit.io` as an authorized domain, scopes `openid email profile`). Create two OAuth clients:
+   - Web: redirect URIs `https://opensplit.io/api/auth/google/callback` and `http://127.0.0.1:5173/api/auth/google/callback`.
+   - iOS: bundle id `io.opensplit.app`.
+4. **Apple:** in the Apple Developer account, create:
+   - the App ID `io.opensplit.app` with Sign in with Apple, Push Notifications, Associated Domains and App Groups (`group.io.opensplit.app`);
+   - the Services ID `io.opensplit.web` for web sign-in, with domain `opensplit.io` and return URL `https://opensplit.io/api/auth/apple/callback`;
+   - one key for Sign in with Apple and one for APNs.
+
+**Secrets:** the Resend API key, the Google client secret and the Apple `.p8` keys go directly into the gitignored `apps/api/.dev.vars`. Later, they also go into `wrangler secret put`. I do not write them in the chat or in a commit. Public values (client ids, Team ID, Key IDs) go into `wrangler.jsonc` vars.
+
+**Things that are slow or that only you can do:**
+- An Apple Developer Program enrollment ($99/year) can take up to 48 hours for Apple to approve. Apple can also ask for an ID check in the Apple Developer app on your iPhone.
+- Resend domain verification waits for DNS. On Cloudflare this is usually some minutes.
+- The Google consent screen can be used at once in "Testing" mode. "In production" for the basic scopes does not need a Google review, but brand verification can take some days.
+
 ## Research step (needs your Desktop grant)
 For M0, I will ask for computer use. Then I will open splitwise.com in your browser, already signed in, and screenshot every screen and flow. I will only look and read. Before I add any test data to your Splitwise account, I will ask you first. The screenshots go in the scratch folder, not in the repo, because they are Splitwise's copyrighted UI. Only the written parity checklist goes in the repo. The iOS simulator check comes in M5.
 
-## What you need to provide (when the build reaches each step)
-- A Cloudflare account and a domain on Cloudflare. The passkey RP ID needs this domain.
-- A Resend account with the domain verified (SPF/DKIM DNS records), and an API key stored with `wrangler secret put RESEND_API_KEY`.
+## What you need to provide
+The setup section above creates most of this with you. You pay for or approve:
+- The `opensplit.io` registration through Cloudflare Registrar (at cost). The passkey RP ID is `opensplit.io`.
 - The Workers Paid plan ($5/month). Password hashing needs more CPU time than the free plan gives.
-- An Apple Developer account ($99/year) for Sign in with Apple, push notifications and TestFlight.
-- A Google OAuth client.
-- A GitHub repo for the open-source release.
+- Resend on the free plan (3,000 emails/month, 100/day) to start.
+- The Apple Developer Program ($99/year), if you do not have it already.
+- A GitHub repo for the open-source release (I can create it when you give me access).
 
 None of these are needed for local dev. Locally, the build uses wrangler dev with local D1/R2, and it writes emails to the console log.
 
 ## Milestones
-- **M0 Setup and research:** git init, pnpm workspace, MIT LICENSE, README, brand config, `.bridge/servers.json` (dev on 5173), and the Splitwise walk-through that produces `docs/feature-parity.md`.
+- **M0 Setup and research:** git init, pnpm workspace, MIT LICENSE, README, brand config, then the accounts setup (domain, Resend, Google, Apple), then the Splitwise walk-through that produces `docs/feature-parity.md`.
 - **M1 Core + API:** `packages/core` with test vectors, the D1 schema and migrations, all five auth methods, and CRUD for friends, groups, expenses, payments, comments and activity, plus sync. Vitest runs on `@cloudflare/vitest-pool-workers`.
 - **M2 Web parity (Splitwise's free features):** all screens, the UX improvements, i18n structure, dark mode, and Playwright end-to-end tests for the main flows.
 - **M3 Pro features, free:** receipt scanning (an R2 upload, then a Workers AI vision model that returns JSON items that you then review), itemization, the FX cron and conversion, charts, search (SQLite FTS5 in D1), default splits, the JSON backup and restore, file import, recurring-expense cron, email and push notifications, and a web offline outbox.
@@ -120,6 +141,7 @@ None of these are needed for local dev. Locally, the build uses wrangler dev wit
 ## Todos
 
 - [ ] M0: git init, pnpm workspace (apps/web, apps/api, apps/ios, packages/core, packages/test-vectors, packages/brand), MIT LICENSE, README, .gitignore, packages/brand/brand.json with NAME_PLACEHOLDER, .bridge/servers.json (dev, port 5173, strictPort, host 127.0.0.1)
+- [ ] M0: Accounts setup by computer use - register opensplit.io on Cloudflare Registrar; Resend account, domain verified, send-only API key; Google Cloud project, consent screen, web + iOS OAuth clients; Apple App ID, Services ID, Sign in with Apple key, APNs key. Secrets only in gitignored apps/api/.dev.vars
 - [ ] M0: Ask for Desktop access; walk splitwise.com (read-only, ask before adding test data); save screenshots to scratch folder; write docs/feature-parity.md with every screen, field, split type, setting and Pro feature
 - [ ] M1: packages/core - currency table (ISO 4217 exponents), integer money, split engines (equal/subset, exact, percent, shares, adjustment, itemized), multi-payer, balances, simplify-debts per currency, recurrence dates, CSV; packages/test-vectors JSON + Vitest runner
 - [ ] M1: apps/api Hono Worker + Drizzle D1 schema and migrations for all tables listed in the plan; shared membership guard

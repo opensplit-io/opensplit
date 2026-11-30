@@ -1,14 +1,15 @@
 {
   "$comment": "The single source of truth for the product's name and identity. Rename the app here.",
-  "name": "NAME_PLACEHOLDER",
-  "slug": "name-placeholder",
+  "name": "OpenSplit",
+  "slug": "opensplit",
   "tagline": "Split expenses with friends. Every feature, free forever.",
   "description": "A free, open-source app for splitting bills with friends, housemates and trips. No limits, no ads, no paywall.",
-  "domain": "example.com",
-  "supportEmail": "support@example.com",
+  "domain": "opensplit.io",
+  "webUrl": "https://opensplit.io",
+  "supportEmail": "support@opensplit.io",
   "email": {
-    "fromName": "NAME_PLACEHOLDER",
-    "fromAddress": "hello@example.com"
+    "fromName": "OpenSplit",
+    "fromAddress": "hello@opensplit.io"
   },
   "colors": {
     "primary": "#0E9F6E",
@@ -20,12 +21,15 @@
     "backgroundDark": "#0B0F14"
   },
   "ios": {
-    "bundleId": "com.example.nameplaceholder",
-    "appGroup": "group.com.example.nameplaceholder",
-    "urlScheme": "nameplaceholder"
+    "bundleId": "io.opensplit.app",
+    "appGroup": "group.io.opensplit.app",
+    "urlScheme": "opensplit"
+  },
+  "apple": {
+    "servicesId": "io.opensplit.web"
   },
   "android": {
-    "applicationId": "com.example.nameplaceholder"
+    "applicationId": "io.opensplit.app"
   },
-  "repository": "https://github.com/OWNER/name-placeholder"
+  "repository": "https://github.com/OWNER/opensplit"
 }
