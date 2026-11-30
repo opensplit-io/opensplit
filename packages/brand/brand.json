@@ -31,5 +31,5 @@
   "android": {
     "applicationId": "io.opensplit.app"
   },
-  "repository": "https://github.com/OWNER/opensplit"
+  "repository": "https://github.com/opensplit-io/opensplit"
 }
