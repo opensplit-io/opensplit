@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "api",
+      "name": "API (local Worker + D1)",
+      "icon": "Server",
+      "command": "./node_modules/.bin/wrangler d1 migrations apply opensplit --local && ./node_modules/.bin/wrangler dev --ip 127.0.0.1 --port 8787 --inspector-port 9229 --show-interactive-dev-session=false",
+      "cwd": "apps/api",
+      "ports": [
+        { "port": 8787, "label": "api", "primary": true },
+        { "port": 9229, "label": "inspector", "primary": false }
+      ]
+    }
+  ]
+}

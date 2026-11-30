@@ -46,6 +46,28 @@ app.get('/.well-known/apple-app-site-association', (c) => {
 
 app.route('/api', api);
 
+/**
+ * A plain status page until the web app exists (M2). Once the Vite build is
+ * served as static assets, the assets answer "/" first and this is not reached.
+ */
+app.get('/', (c) =>
+  c.html(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OpenSplit API</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;color:#1f2933}code{background:#f0f2f5;padding:.1rem .3rem;border-radius:4px}</style>
+</head>
+<body>
+<h1>OpenSplit API is running</h1>
+<p>This is the local API Worker with a local D1 database. The web app comes in milestone M2.</p>
+<ul>
+<li><a href="/api/health"><code>/api/health</code></a>: health check</li>
+<li><a href="/.well-known/apple-app-site-association"><code>/.well-known/apple-app-site-association</code></a>: iOS passkeys and links</li>
+</ul>
+<p>Every other route under <code>/api</code> needs a signed-in session.</p>
+</body>
+</html>`),
+);
+
 app.onError((error, c) => {
   if (error instanceof HTTPException) {
     return c.json({ error: error.message || 'error' }, error.status);
