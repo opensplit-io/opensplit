@@ -2,6 +2,7 @@ import { CURRENCIES, formatAmount, paymentLinks } from '@opensplit/core';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { api, newClientId } from '../lib/api';
+import { enqueue, isOffline } from '../lib/outbox';
 import { messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
 import { useT } from '../lib/i18n';
@@ -169,9 +170,16 @@ function RecordPayment({
     if (from === to) return setError(t('settle.samePerson', 'Choose two different people.'));
     setBusy(true);
     try {
-      await api('/api/payments', {
-        json: { id: clientId, groupId, from, to, amount: cleanAmount(amount, currency), currency, date },
-      });
+      const body = { groupId, from, to, amount: cleanAmount(amount, currency), currency, date };
+      try {
+        await api('/api/payments', { json: { ...body, id: clientId } });
+      } catch (e) {
+        if (!isOffline(e)) throw e;
+        // No connection: queue it, like an expense.
+        await enqueue({ id: clientId, path: '/api/payments', body, label: `${amount} ${currency}` });
+        onSaved(t('settle.queued', 'Saved on this device. It syncs when you are back online.'));
+        return;
+      }
       await refreshAll();
       onSaved(
         t('settle.saved', 'Recorded: {{from}} paid {{to}} {{amount}}', {

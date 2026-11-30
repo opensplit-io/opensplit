@@ -40,6 +40,26 @@ test('group: add an equal expense, see balances, settle up', async ({ page }) =>
   await expect(page.getByText('You are owed $10.00')).toBeVisible();
 });
 
+test('an expense saved offline waits on the device, then syncs', async ({ page, context }) => {
+  await demoSignIn(page, unique('Kai'));
+  const group = unique('Hut');
+  await newGroup(page, group, ['Lee']);
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Add expense' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill('Matches');
+  await dialog.getByRole('textbox', { name: 'Amount', exact: true }).fill('8');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved on this device. It syncs when you are back online.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '1 waiting to sync: Matches' })).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByRole('status').filter({ hasText: 'waiting to sync' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('Matches')).toBeVisible();
+  await expect(page.getByText('You are owed $4.00')).toBeVisible();
+});
+
 test('itemized split with shared items, tax and tip', async ({ page }) => {
   await demoSignIn(page, unique('Riley'));
   await newGroup(page, unique('Dinner club'), ['Ana', 'Ben']);

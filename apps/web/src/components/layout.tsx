@@ -1,16 +1,19 @@
 import { brand } from '@opensplit/brand';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Activity, BarChart3, Home, ListOrdered, Plus, Search, Settings, User, Users, WifiOff } from 'lucide-react';
+import { Activity, BarChart3, CloudUpload, Home, ListOrdered, Plus, Search, Settings, User, Users, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
+import { codeMessage } from '../lib/errors';
 import { useT } from '../lib/i18n';
 import { useLiveUpdates } from '../lib/live';
+import { useOutbox, useOutboxSync } from '../lib/outbox';
 import { useActivity, useMe } from '../lib/query';
 import { AppContext, useApp, type AppActions, type ExpenseDraft, type SettleDraft } from './app-context';
 import { CommandMenu } from './command-menu';
 import { ExpenseDetail } from './expense-detail';
 import { ExpenseDialog } from './expense-dialog';
 import { SettleDialog } from './settle-dialog';
+import { useToast } from './toast';
 import { Avatar, Button, cx, PageLoading } from './ui';
 
 export function AppLayout() {
@@ -21,6 +24,12 @@ export function AppLayout() {
   const [settle, setSettle] = useState<SettleDraft | null>(null);
   const [command, setCommand] = useState(false);
   const live = useLiveUpdates(Boolean(me.data));
+  const waiting = useOutbox();
+  const toast = useToast();
+  const t = useT();
+  useOutboxSync(Boolean(me.data), (rejected) => {
+    for (const r of rejected) toast.show(t('outbox.rejected', '“{{name}}” could not be saved: {{why}}', { name: r.item.label, why: codeMessage(r.code) }));
+  });
 
   const actions = useMemo<AppActions | null>(
     () =>
@@ -79,6 +88,12 @@ export function AppLayout() {
             <div className="flex items-center justify-center gap-2 bg-amber-100 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               <WifiOff className="size-3.5" />
               <LiveNote />
+            </div>
+          )}
+          {waiting.length > 0 && (
+            <div role="status" className="flex items-center justify-center gap-2 bg-sky-100 px-3 py-1.5 text-xs text-sky-900 dark:bg-sky-950 dark:text-sky-200">
+              <CloudUpload className="size-3.5" />
+              {t('outbox.waiting', '{{n}} waiting to sync: {{names}}', { n: waiting.length, names: waiting.map((w) => w.label).join(', ').slice(0, 80) })}
             </div>
           )}
           <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">

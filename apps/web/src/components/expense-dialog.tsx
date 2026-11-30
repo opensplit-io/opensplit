@@ -2,6 +2,7 @@ import { CATEGORIES, CATEGORY_GROUPS, CURRENCIES, getCategory, parseQuickAdd, ty
 import { Check, ChevronDown, Plus, Trash2, Users } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, newClientId } from '../lib/api';
+import { enqueue, isOffline } from '../lib/outbox';
 import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
 import { useT } from '../lib/i18n';
@@ -150,7 +151,17 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
         await api(`/api/expenses/${existing.id}`, { method: 'PATCH', json: { ...body, version: existing.version } });
         toast.show(t('expense.updated', 'Expense updated'));
       } else {
-        const saved = await api<Expense>('/api/expenses', { json: { ...body, id: clientId.current } });
+        let saved: Expense;
+        try {
+          saved = await api<Expense>('/api/expenses', { json: { ...body, id: clientId.current } });
+        } catch (e) {
+          if (!isOffline(e)) throw e;
+          // No connection: keep it in the outbox and send it when the connection is back.
+          await enqueue({ id: clientId.current, path: '/api/expenses', body, label: body.description });
+          toast.show(t('expense.queued', 'Saved on this device. It syncs when you are back online.'));
+          onClose();
+          return;
+        }
         toast.show(t('expense.added', 'Added “{{name}}”', { name: saved.description }), {
           action: {
             label: t('common.undo', 'Undo'),
