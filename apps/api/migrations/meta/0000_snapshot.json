@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "75a629b0-ee93-4065-9f09-f9eb118f20dc",
+  "id": "181e3d46-5e69-490e-9a46-04ad6a1704b3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activities": {
@@ -892,6 +892,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "snapshot": {
           "name": "snapshot",
           "type": "text",
@@ -915,13 +922,13 @@
         }
       },
       "indexes": {
-        "expense_revisions_expense": {
-          "name": "expense_revisions_expense",
+        "expense_revisions_expense_version": {
+          "name": "expense_revisions_expense_version",
           "columns": [
             "expense_id",
             "version"
           ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -972,6 +979,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "paid": {
           "name": "paid",

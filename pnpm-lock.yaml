@@ -20,6 +20,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@opensplit/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@simplewebauthn/server':
         specifier: ^14.1.0
         version: 14.1.0

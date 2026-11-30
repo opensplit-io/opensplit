@@ -283,6 +283,8 @@ export const expenseShares = sqliteTable(
   {
     expenseId: text('expense_id').notNull().references(() => expenses.id, { onDelete: 'cascade' }),
     userId: text('user_id').notNull().references(() => users.id),
+    /** Line order from the money core. It decides who gets a leftover cent in pairwise debts. */
+    position: integer('position').notNull().default(0),
     paid: integer('paid').notNull(),
     owed: integer('owed').notNull(),
     net: integer('net').notNull(),
@@ -305,19 +307,25 @@ export const expenseItems = sqliteTable(
   (t) => [index('expense_items_expense').on(t.expenseId)],
 );
 
-/** Edit history: a snapshot of an expense before each change. */
+/**
+ * Edit history: a snapshot of an expense before each change. The unique
+ * (expense, version) index is also the write guard: two edits made from the
+ * same version both try to save that version's snapshot, and the second one
+ * fails, so its whole batch rolls back (409 version_conflict).
+ */
 export const expenseRevisions = sqliteTable(
   'expense_revisions',
   {
     id: text('id').primaryKey(),
     expenseId: text('expense_id').notNull().references(() => expenses.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
+    action: text('action', { enum: ['updated', 'deleted', 'restored'] }).notNull(),
     /** JSON of the expense row and its shares at that version. */
     snapshot: text('snapshot').notNull(),
     changedBy: text('changed_by').notNull().references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('expense_revisions_expense').on(t.expenseId, t.version)],
+  (t) => [uniqueIndex('expense_revisions_expense_version').on(t.expenseId, t.version)],
 );
 
 export const comments = sqliteTable(

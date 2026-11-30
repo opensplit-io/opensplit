@@ -124,6 +124,7 @@ CREATE TABLE `expense_revisions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`expense_id` text NOT NULL,
 	`version` integer NOT NULL,
+	`action` text NOT NULL,
 	`snapshot` text NOT NULL,
 	`changed_by` text NOT NULL,
 	`created_at` integer NOT NULL,
@@ -131,10 +132,11 @@ CREATE TABLE `expense_revisions` (
 	FOREIGN KEY (`changed_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
-CREATE INDEX `expense_revisions_expense` ON `expense_revisions` (`expense_id`,`version`);--> statement-breakpoint
+CREATE UNIQUE INDEX `expense_revisions_expense_version` ON `expense_revisions` (`expense_id`,`version`);--> statement-breakpoint
 CREATE TABLE `expense_shares` (
 	`expense_id` text NOT NULL,
 	`user_id` text NOT NULL,
+	`position` integer DEFAULT 0 NOT NULL,
 	`paid` integer NOT NULL,
 	`owed` integer NOT NULL,
 	`net` integer NOT NULL,

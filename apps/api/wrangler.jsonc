@@ -13,6 +13,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
   "vars": {
     // Local dev uses "localhost": WebAuthn does not accept an IP address as the
     // relying party id, so passkeys cannot work on http://127.0.0.1.

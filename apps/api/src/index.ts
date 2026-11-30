@@ -1,16 +1,32 @@
+import { isMoneyError } from '@opensplit/core';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv } from './app-env';
 import { auth } from './auth/routes';
-import { loadUser, publicMe } from './auth/users';
 import type { Env } from './env';
-import { currentUserId, requireUser, sessionMiddleware } from './lib/session';
+import { sessionMiddleware } from './lib/session';
+import { comments, expenses, payments } from './routes/expenses';
+import { friends } from './routes/friends';
+import { groups, invites } from './routes/groups';
+import { activity, balances, live, me, sync } from './routes/sync';
+
+export { LiveRoom } from './live/room';
 
 const api = new Hono<AppEnv>();
 api.use('*', sessionMiddleware);
 api.get('/health', (c) => c.json({ ok: true }));
 api.route('/auth', auth);
-api.get('/me', requireUser, async (c) => c.json(publicMe(await loadUser(c.var.db, currentUserId(c)))));
+api.route('/me', me);
+api.route('/balances', balances);
+api.route('/friends', friends);
+api.route('/groups', groups);
+api.route('/invites', invites);
+api.route('/expenses', expenses);
+api.route('/payments', payments);
+api.route('/comments', comments);
+api.route('/activity', activity);
+api.route('/sync', sync);
+api.route('/live', live);
 
 export const app = new Hono<AppEnv>();
 
@@ -33,6 +49,11 @@ app.route('/api', api);
 app.onError((error, c) => {
   if (error instanceof HTTPException) {
     return c.json({ error: error.message || 'error' }, error.status);
+  }
+  // Money math refused the input (a split that does not add up, a bad amount):
+  // the client gets the stable error code from packages/core.
+  if (isMoneyError(error)) {
+    return c.json({ error: error.code }, 400);
   }
   console.error(error);
   return c.json({ error: 'internal' }, 500);

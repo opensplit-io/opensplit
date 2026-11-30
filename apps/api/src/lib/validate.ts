@@ -1,6 +1,16 @@
+import { isCurrency } from '@opensplit/core';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { z } from 'zod';
+import { z } from 'zod';
+
+export const currencySchema = z.string().refine((value) => isCurrency(value), { message: 'unknown_currency' });
+
+/** An integer query parameter, clamped to [min, max]. Anything unreadable gives the fallback. */
+export function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = raw === undefined || raw === '' ? Number.NaN : Number(raw);
+  if (!Number.isInteger(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
 
 /** Parse and validate a JSON body. Any problem is a plain 400. */
 export async function jsonBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {

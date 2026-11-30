@@ -12,6 +12,7 @@
     "db:migrate:local": "wrangler d1 migrations apply opensplit --local"
   },
   "dependencies": {
+    "@opensplit/core": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",

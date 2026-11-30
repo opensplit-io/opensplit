@@ -1,6 +1,10 @@
+import type { LiveRoom } from './live/room';
+
 /** Bindings and settings the Worker gets from wrangler.jsonc and secrets. */
 export interface Env {
   DB: D1Database;
+  /** Live update rooms (one Durable Object per user). */
+  LIVE: DurableObjectNamespace<LiveRoom>;
 
   /** The web app origin, e.g. https://opensplit.io. Also the WebAuthn origin. */
   APP_ORIGIN: string;
