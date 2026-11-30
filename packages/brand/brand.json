@@ -1,0 +1,31 @@
+{
+  "$comment": "The single source of truth for the product's name and identity. Rename the app here.",
+  "name": "NAME_PLACEHOLDER",
+  "slug": "name-placeholder",
+  "tagline": "Split expenses with friends. Every feature, free forever.",
+  "description": "A free, open-source app for splitting bills with friends, housemates and trips. No limits, no ads, no paywall.",
+  "domain": "example.com",
+  "supportEmail": "support@example.com",
+  "email": {
+    "fromName": "NAME_PLACEHOLDER",
+    "fromAddress": "hello@example.com"
+  },
+  "colors": {
+    "primary": "#0E9F6E",
+    "primaryDark": "#057A55",
+    "owed": "#0E9F6E",
+    "owe": "#E3591E",
+    "settled": "#6B7280",
+    "background": "#FFFFFF",
+    "backgroundDark": "#0B0F14"
+  },
+  "ios": {
+    "bundleId": "com.example.nameplaceholder",
+    "appGroup": "group.com.example.nameplaceholder",
+    "urlScheme": "nameplaceholder"
+  },
+  "android": {
+    "applicationId": "com.example.nameplaceholder"
+  },
+  "repository": "https://github.com/OWNER/name-placeholder"
+}

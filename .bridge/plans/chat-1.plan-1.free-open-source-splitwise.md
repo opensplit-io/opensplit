@@ -1,0 +1,140 @@
+# Free open-source Splitwise
+
+Build a free, open-source copy of Splitwise. It has every Splitwise feature, including all the paid Pro features, with no limits and no ads. It runs on Cloudflare, with a React web app first and then a native iOS app. Android comes in a later plan, after you validate iOS.
+
+_Size: XL · Areas: Frontend, Backend, Database, API, Infra, Mobile, Docs, Tests · Risk: medium (Sign-in and balance math are sensitive: a rounding or permission bug would show wrong debts or expose a group's data to non-members.)_
+
+**What changes**
+
+- Every Splitwise feature, with all Pro features free: unlimited expenses, no ads, receipt scanning, itemized splits, currency conversion, charts, search, defaul…
+- Faster expense entry: a live split preview, one-line quick add and real-time sync between devices
+- Runs fully on Cloudflare with an MIT license, and anyone can host their own copy
+- The app name lives in one config file, so a rename later is a one-line change
+
+# NAME_PLACEHOLDER: a free, open-source Splitwise
+
+The project folder is empty and is not a git repo yet. The plan is **XL**, so I will build it in milestones (M0-M5). Each milestone ends with a working state that you can review. Android (M6) is a separate plan, made after you validate iOS.
+
+## Decisions (from your answers)
+- Name: `NAME_PLACEHOLDER`. It is defined once in `packages/brand/brand.json` (name, tagline, colors, bundle id, domain). The web app, emails and iOS build all read the name from that file.
+- License: MIT.
+- Mobile: SwiftUI now. Jetpack Compose later.
+- Sign-in: email magic link / one-time code, email + password, Apple, Google and passkeys.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Web[React + Vite web app] -->|same origin, cookie session| W[Cloudflare Worker: Hono API + static assets]
+  iOS[SwiftUI iOS app] -->|bearer token| W
+  W --> D1[(D1: SQL data)]
+  W --> R2[(R2: receipts, avatars)]
+  W --> DO[Durable Object per group: live update pings]
+  W --> AI[Workers AI: receipt reading]
+  W -->|REST API| Mail[Resend: transactional email]
+  W --> APNs[Apple Push]
+  Cron[Cron triggers] --> W
+  Cron -->|daily| FX[Frankfurter FX rates]
+```
+
+- **One Worker** serves the web build and `/api/*`. The `@cloudflare/vite-plugin` runs the Worker inside Vite, so dev runs on one port (5173) and production deploys as one unit. A single origin also means no CORS problems and simpler cookies.
+- **Money math lives in `packages/core`** (TypeScript). It stores all amounts as integer minor units with the correct exponent for each currency. JSON test vectors in `packages/test-vectors` run against the TS code and against the Swift port. This keeps the web, iOS and Android results identical.
+- **Email goes through Resend.** The Worker calls the Resend REST API with `fetch` (no Node-only SDK). The API key is a wrangler secret (`RESEND_API_KEY`), and the sender is `EMAIL_FROM`. An `EmailTransport` interface has two implementations: `resend` for staging and production, and `console` for local dev and tests. Templates are React Email components, rendered to HTML and plain text. The Resend free plan allows 3,000 emails a month and 100 a day. Above that, a host needs Resend Pro ($20/month for 50,000).
+- **Sync:** each write creates a change row. Clients pull `/api/sync?since=cursor`. A Durable Object WebSocket per group sends a "changed" ping, so other devices update in about 1 second. Offline clients queue writes in an outbox, and the server applies them in order. A write that conflicts with a newer version gets a clear error message.
+
+## Repo layout
+```
+apps/web        React 19, Vite, TypeScript, TanStack Router + Query, Tailwind, i18next
+apps/api        Hono Worker, Drizzle ORM (D1), wrangler config
+apps/ios        SwiftUI app (XcodeGen project.yml; the .xcodeproj file is generated)
+packages/core   splits, balances, simplify-debts, currency, recurrence, CSV
+packages/test-vectors  shared JSON cases
+packages/brand  name / colors / ids
+docs/           feature-parity.md, self-hosting.md, architecture.md
+```
+
+## Feature parity checklist (the full scope)
+In M0, I will write `docs/feature-parity.md` from a live walk-through of Splitwise. Each row links to a test. The list below is the starting point:
+
+- **Accounts:** profile, avatar, default currency, time zone, language, notification preferences (email/push for each event), data export, account deletion.
+- **Friends:** add by email/phone/contacts, invite email, placeholder users for people who are not signed up (the person claims the account at sign-up), friend balances, remove a friend (only when settled up).
+- **Groups:** types (home, trip, couple, other), cover image, members, invite link, leave/remove (only when settled up), simplify-debts switch, whiteboard notes, delete. Non-group expenses also have their own bucket.
+- **Expenses:** description, amount, currency, date, category (the Splitwise category tree), notes, receipt photo, one or more payers. Split types: equally (on a subset of people), exact amounts, percentages, shares, adjustments and itemized. Repeat: weekly, fortnightly, monthly or yearly. Also comments, edit history, and delete with restore.
+- **Settle up:** record a payment, suggested payments, payment deep links (Venmo, PayPal.me, Cash App, Revolut, UPI, Monzo) and reminder emails.
+- **Balances:** total / you owe / you are owed, per friend and per group, multi-currency.
+- **Activity feed** with unread state.
+- **Pro features, free here:** unlimited expenses, no ads, receipt scanning, itemization, currency conversion (balances shown in your default currency, and conversion of a single expense), charts and graphs (by category, by month, by group, your share against what you paid), search, default split settings for each group, a JSON backup with restore, and transaction import.
+- **Other:** dark mode, 7+ languages (the first build ships English, with strings in catalogs), 100+ ISO 4217 currencies, offline mode.
+
+### Limits we cannot copy without cost
+- **Bank sync:** Splitwise uses Plaid, which charges for each connection. I will build CSV/OFX/QFX file import with a review screen ("split this transaction with..."). A `TransactionSource` adapter interface lets a host plug in Plaid or SimpleFIN later.
+- **Splitwise Pay / Splitwise Card:** these need a money-transmitter license. The deep links above replace them.
+
+## UX improvements (where we can do better)
+- A live split preview on the add-expense screen. It shows each person's share as you type, and a "remaining to assign" bar for exact, percentage and share splits.
+- Quick add in one line: "Dinner 84.20 with Sam and Ana" fills the form. On web, Cmd-K opens quick add and search.
+- Undo toasts in place of "Are you sure?" dialogs for deletes.
+- Settle up shows the fewest payments, and each payment opens the correct payment app with the amount filled in.
+- Real-time updates between devices. The whole app is keyboard accessible, with screen-reader labels and support for large text sizes on iOS.
+- The web app installs as a PWA. On iOS: a balance widget, Sign in with Apple, passkeys, and a VisionKit receipt camera.
+
+## Money rules (test-vector driven)
+- Each currency uses its ISO exponent (JPY 0, USD 2, KWD 3).
+- If a split leaves extra minor units, the largest remainder gets them first. Ties go by member order. The result is deterministic, so all platforms agree.
+- Simplify debts runs per currency. Each step pairs the largest debtor with the largest creditor. This is the same practical algorithm as Splitwise.
+- Converted totals use the stored rate for that date and show "approx." text. The original amounts never change.
+
+## Data model (D1, short form)
+`users`, `identities` (apple/google subject), `passwords` (PBKDF2-SHA256 through WebCrypto), `passkeys`, `sessions`, `email_codes`, `friendships`, `groups`, `group_members`, `expenses` (a payment is an expense with `is_payment` set), `expense_shares` (paid/owed per user), `expense_items` (itemization), `comments`, `activities` + `activity_reads`, `changes` (sync feed), `invites`, `push_tokens`, `notification_prefs`, `fx_rates`, `import_batches`.
+
+Every API query checks group or friendship membership in one shared guard. Tests cover access by non-members.
+
+## Research step (needs your Desktop grant)
+For M0, I will ask for computer use. Then I will open splitwise.com in your browser, already signed in, and screenshot every screen and flow. I will only look and read. Before I add any test data to your Splitwise account, I will ask you first. The screenshots go in the scratch folder, not in the repo, because they are Splitwise's copyrighted UI. Only the written parity checklist goes in the repo. The iOS simulator check comes in M5.
+
+## What you need to provide (when the build reaches each step)
+- A Cloudflare account and a domain on Cloudflare. The passkey RP ID needs this domain.
+- A Resend account with the domain verified (SPF/DKIM DNS records), and an API key stored with `wrangler secret put RESEND_API_KEY`.
+- The Workers Paid plan ($5/month). Password hashing needs more CPU time than the free plan gives.
+- An Apple Developer account ($99/year) for Sign in with Apple, push notifications and TestFlight.
+- A Google OAuth client.
+- A GitHub repo for the open-source release.
+
+None of these are needed for local dev. Locally, the build uses wrangler dev with local D1/R2, and it writes emails to the console log.
+
+## Milestones
+- **M0 Setup and research:** git init, pnpm workspace, MIT LICENSE, README, brand config, `.bridge/servers.json` (dev on 5173), and the Splitwise walk-through that produces `docs/feature-parity.md`.
+- **M1 Core + API:** `packages/core` with test vectors, the D1 schema and migrations, all five auth methods, and CRUD for friends, groups, expenses, payments, comments and activity, plus sync. Vitest runs on `@cloudflare/vitest-pool-workers`.
+- **M2 Web parity (Splitwise's free features):** all screens, the UX improvements, i18n structure, dark mode, and Playwright end-to-end tests for the main flows.
+- **M3 Pro features, free:** receipt scanning (an R2 upload, then a Workers AI vision model that returns JSON items that you then review), itemization, the FX cron and conversion, charts, search (SQLite FTS5 in D1), default splits, the JSON backup and restore, file import, recurring-expense cron, email and push notifications, and a web offline outbox.
+- **M4 Deploy:** staging on `workers.dev` and production on your domain, a GitHub Actions CI (lint, typecheck, tests, deploy) and `docs/self-hosting.md`.
+- **M5 iOS:** a SwiftUI app with the same features. It includes a Swift port of `core` that passes the same vectors, SwiftData offline cache and outbox, native Apple and passkey sign-in, Google sign-in through ASWebAuthenticationSession, VisionKit receipt capture, APNs and a widget. You and I then validate it together on the simulator.
+- **M6 Android:** a separate plan after iOS is validated.
+
+## Verification
+- The core vectors pass in Vitest and in XCTest.
+- API tests cover auth, permissions, sync and offline conflicts.
+- Playwright covers the main flows: sign up, add friend, create group, add each split type, scan a receipt, settle up, convert currency, export and restore.
+- Each row of `docs/feature-parity.md` is checked against the Splitwise screenshots before a milestone closes.
+
+## Todos
+
+- [ ] M0: git init, pnpm workspace (apps/web, apps/api, apps/ios, packages/core, packages/test-vectors, packages/brand), MIT LICENSE, README, .gitignore, packages/brand/brand.json with NAME_PLACEHOLDER, .bridge/servers.json (dev, port 5173, strictPort, host 127.0.0.1)
+- [ ] M0: Ask for Desktop access; walk splitwise.com (read-only, ask before adding test data); save screenshots to scratch folder; write docs/feature-parity.md with every screen, field, split type, setting and Pro feature
+- [ ] M1: packages/core - currency table (ISO 4217 exponents), integer money, split engines (equal/subset, exact, percent, shares, adjustment, itemized), multi-payer, balances, simplify-debts per currency, recurrence dates, CSV; packages/test-vectors JSON + Vitest runner
+- [ ] M1: apps/api Hono Worker + Drizzle D1 schema and migrations for all tables listed in the plan; shared membership guard
+- [ ] M1: Auth - email OTP/magic link, email+password (PBKDF2 WebCrypto), Sign in with Apple, Google OAuth, passkeys (@simplewebauthn/server); cookie sessions for web, bearer tokens for iOS; Turnstile on signup; EmailTransport interface with Resend (fetch to api.resend.com) and console implementations
+- [ ] M1: API for users, friends (placeholder users + claim), groups, invites, expenses, payments, comments, activity, edit history, delete/restore, sync feed with cursor; Durable Object per group for live pings; vitest-pool-workers tests incl. non-member access
+- [ ] M2: apps/web with Vite + @cloudflare/vite-plugin, TanStack Router/Query, Tailwind, i18next, dark mode, auth screens, dashboard (total, owe, owed), friend and group pages, activity feed
+- [ ] M2: Add/edit expense with all split types, multi-payer, live split preview and remaining bar, categories, notes, receipt attach, repeat; one-line quick add and Cmd-K; undo toasts
+- [ ] M2: Settle up with suggested payments and payment deep links, reminders, group settings (simplify debts, whiteboard, members, leave/delete rules), account settings and notification prefs, CSV export, PWA manifest
+- [ ] M2: Playwright e2e for core flows; check against feature-parity.md
+- [ ] M3: Receipt scanning - R2 upload, Workers AI vision model to structured items JSON (zod validated), review screen, itemized split assignment
+- [ ] M3: Daily cron fetches Frankfurter rates into fx_rates; convert balances to default currency; convert single expense currency
+- [ ] M3: Charts (category, month, group, share vs paid), FTS5 search across expenses/comments/notes, default split settings per group
+- [ ] M3: JSON backup and restore, CSV/OFX/QFX transaction import with review, TransactionSource adapter interface
+- [ ] M3: Cron for recurring expenses and digest emails, React Email templates sent through Resend, notification fan-out, web offline outbox (IndexedDB)
+- [ ] M4: wrangler envs (staging workers.dev, prod custom domain), D1/R2/DO/AI bindings, RESEND_API_KEY secret and EMAIL_FROM var per env, GitHub Actions CI (lint, typecheck, tests, deploy), docs/self-hosting.md, docs/architecture.md, CONTRIBUTING.md
+- [ ] M5: apps/ios XcodeGen project; Swift package MoneyCore ported from packages/core passing shared test vectors in XCTest; brand constants generated from brand.json
+- [ ] M5: SwiftUI screens matching web parity; SwiftData cache + outbox sync; Sign in with Apple, passkeys, Google via ASWebAuthenticationSession, email/password/OTP; VisionKit receipt capture; APNs registration; balance widget
+- [ ] M5: Validate on iOS simulator with the user (Desktop access); fix gaps against feature-parity.md; prepare TestFlight notes. Android goes to a separate plan after this.

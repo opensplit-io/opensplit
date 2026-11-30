@@ -1,0 +1,41 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# cloudflare / wrangler local state
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# env files (secrets such as RESEND_API_KEY never get committed)
+.env
+.env.*
+!.env.example
+
+# test output
+coverage/
+playwright-report/
+test-results/
+
+# iOS / Xcode
+apps/ios/*.xcodeproj/
+apps/ios/build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Android (later)
+apps/android/.gradle/
+apps/android/build/
+apps/android/local.properties
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
