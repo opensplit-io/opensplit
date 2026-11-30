@@ -14,8 +14,10 @@
     }
   ],
   "vars": {
-    "APP_ORIGIN": "http://127.0.0.1:5173",
-    "RP_ID": "127.0.0.1",
+    // Local dev uses "localhost": WebAuthn does not accept an IP address as the
+    // relying party id, so passkeys cannot work on http://127.0.0.1.
+    "APP_ORIGIN": "http://localhost:5173",
+    "RP_ID": "localhost",
     "RP_NAME": "OpenSplit",
     "EMAIL_TRANSPORT": "console",
     "EMAIL_FROM": "OpenSplit <hello@opensplit.io>",

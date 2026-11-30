@@ -48,7 +48,10 @@ CREATE TABLE `auth_challenges` (
 	`id` text PRIMARY KEY NOT NULL,
 	`challenge` text NOT NULL,
 	`purpose` text NOT NULL,
+	`source` text,
 	`user_id` text,
+	`pending_user_id` text,
+	`pending_name` text,
 	`email` text,
 	`expires_at` integer NOT NULL,
 	`created_at` integer NOT NULL,
@@ -283,6 +286,19 @@ CREATE TABLE `notification_prefs` (
 	`push` integer DEFAULT true NOT NULL,
 	PRIMARY KEY(`user_id`, `event`),
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `oauth_states` (
+	`id` text PRIMARY KEY NOT NULL,
+	`provider` text NOT NULL,
+	`nonce` text NOT NULL,
+	`code_verifier` text,
+	`link_user_id` text,
+	`result` text,
+	`redirect_to` text DEFAULT '/' NOT NULL,
+	`expires_at` integer NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`link_user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
 CREATE TABLE `passkeys` (

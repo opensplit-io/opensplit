@@ -1,9 +1,7 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
-import type { DrizzleD1Database } from 'drizzle-orm/d1';
+import { and, eq, isNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import * as schema from '../db/schema';
-
-type Db = DrizzleD1Database<typeof schema>;
+import type { Db } from './db';
 
 /**
  * The one shared access check. Every route that reads or writes group or
@@ -48,7 +46,11 @@ export async function areFriends(db: Db, a: string, b: string): Promise<boolean>
  * Access to one expense: a group expense needs group membership; a non-group
  * expense needs the user to be one of its people (a share row).
  */
-export async function requireExpenseAccess(db: Db, expenseId: string, userId: string): Promise<typeof schema.expenses.$inferSelect> {
+export async function requireExpenseAccess(
+  db: Db,
+  expenseId: string,
+  userId: string,
+): Promise<typeof schema.expenses.$inferSelect> {
   const expense = await db.select().from(schema.expenses).where(eq(schema.expenses.id, expenseId)).get();
   if (!expense) throw new HTTPException(404, { message: 'not_found' });
   if (expense.groupId) {
@@ -63,5 +65,3 @@ export async function requireExpenseAccess(db: Db, expenseId: string, userId: st
   if (!share) throw new HTTPException(404, { message: 'not_found' });
   return expense;
 }
-
-export { or };

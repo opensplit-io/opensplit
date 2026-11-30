@@ -84,15 +84,50 @@ export const passkeys = sqliteTable(
   (t) => [index('passkeys_user').on(t.userId)],
 );
 
-/** One WebAuthn ceremony in progress. Short-lived and single use. */
+/** One WebAuthn ceremony in progress. Short-lived and single use (deleted when used). */
 export const authChallenges = sqliteTable('auth_challenges', {
   id: text('id').primaryKey(),
   challenge: text('challenge').notNull(),
   purpose: text('purpose', { enum: ['register', 'authenticate'] }).notNull(),
-  /** Set for registration (the user the new passkey belongs to). */
+  /**
+   * How a registration was allowed: `email` (a confirmed email code: a new
+   * account, a placeholder claim or a recovery) or `session` (a signed-in user
+   * adding a passkey).
+   */
+  source: text('source', { enum: ['email', 'session'] }),
+  /** An existing user the new passkey belongs to (recovery, placeholder, or signed in). */
   userId: text('user_id').references(() => users.id),
-  /** The confirmed email for a new-account registration. */
+  /** The id a brand-new account will get. Also the WebAuthn user handle. */
+  pendingUserId: text('pending_user_id'),
+  /** The name a brand-new account (or a claimed placeholder) will get. */
+  pendingName: text('pending_name'),
+  /** The confirmed email for an email-sourced registration. */
   email: text('email'),
+  expiresAt: integer('expires_at').notNull(),
+  createdAt: createdAt(),
+});
+
+/** A web sign-in with Google or Apple in progress. The browser holds `id` in a cookie. */
+export const oauthStates = sqliteTable('oauth_states', {
+  id: text('id').primaryKey(),
+  provider: text('provider', { enum: ['apple', 'google'] }).notNull(),
+  nonce: text('nonce').notNull(),
+  /** PKCE verifier (Google). */
+  codeVerifier: text('code_verifier'),
+  /**
+   * The user who was signed in when the flow started: the flow links the
+   * provider account to this user ("link Google" in settings). Null for sign-in.
+   */
+  linkUserId: text('link_user_id').references(() => users.id),
+  /**
+   * Apple only: the verified identity (JSON) from Apple's cross-site form POST.
+   * Nothing is linked or signed in until the finish step, a top-level GET that
+   * carries the browser's state cookie, so a flow cannot be finished in a
+   * different browser from the one that started it.
+   */
+  result: text('result'),
+  /** App path to return to after sign-in. */
+  redirectTo: text('redirect_to').notNull().default('/'),
   expiresAt: integer('expires_at').notNull(),
   createdAt: createdAt(),
 });
