@@ -52,7 +52,8 @@ app.get('/.well-known/apple-app-site-association', (c) => {
   return c.json({
     webcredentials: { apps: [appId] },
     applinks: {
-      details: [{ appIDs: [appId], components: [{ '/': '/invite/*' }, { '/': '/r/*' }] }],
+      // Links the iOS app opens itself: group invites and shared receipts.
+      details: [{ appIDs: [appId], components: [{ '/': '/invite/*' }, { '/': '/receipts/*' }] }],
     },
   });
 });

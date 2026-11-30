@@ -1,0 +1,201 @@
+import AuthenticationServices
+import SwiftUI
+
+/// Sign in with Apple, Google or a passkey. There is no password field.
+struct SignInView: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var providers: Providers?
+    @State private var appleStart: NativeStart?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var showEmail = false
+    @State private var demoName = "Demo"
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 28) {
+                VStack(spacing: 10) {
+                    Image(systemName: "divide.circle.fill")
+                        .font(.system(size: 72))
+                        .foregroundStyle(Brand.primary)
+                        .accessibilityHidden(true)
+                    Text(Brand.name).font(.largeTitle.bold())
+                    Text(Brand.tagline)
+                        .font(.callout)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 48)
+
+                VStack(spacing: 12) {
+                    SignInWithAppleButton(.continue) { request in
+                        request.requestedScopes = [.fullName, .email]
+                        // The server checks that Apple's token carries sha256(nonce).
+                        request.nonce = appleStart.map { sha256Hex($0.nonce) }
+                    } onCompletion: { result in
+                        Task { await finishApple(result) }
+                    }
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(height: 50)
+                    .disabled(appleStart == nil || busy)
+
+                    Button {
+                        run { try await Auth.signInWithGoogle() }
+                    } label: {
+                        Label("Continue with Google", systemImage: "globe")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(busy)
+
+                    Button {
+                        run { try await Auth.signInWithPasskey() }
+                    } label: {
+                        Label("Sign in with a passkey", systemImage: "person.badge.key.fill")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(busy)
+
+                    Button("New here? Create an account with your email") { showEmail = true }
+                        .font(.footnote)
+                        .padding(.top, 4)
+                }
+
+                if busy { ProgressView() }
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+
+                if providers?.demo == true {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Local development").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        HStack {
+                            TextField("Name", text: $demoName).textFieldStyle(.roundedBorder)
+                            Button("Demo sign-in") { run { try await Auth.demo(name: demoName) } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(demoName.trimmed.isEmpty || busy)
+                        }
+                    }
+                    .padding()
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+                }
+
+                Text("\(Brand.name) never asks for a password. Every feature is free.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
+        }
+        .sheet(isPresented: $showEmail) {
+            NavigationStack { EmailSignUpView() }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        providers = try? await APIClient.shared.get("/api/auth/providers")
+        appleStart = try? await Auth.nativeStart("apple")
+    }
+
+    private func run(_ action: @escaping () async throws -> SessionResponse) {
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                await app.signedIn(try await action())
+            } catch {
+                if !isCancellation(error) { self.error = ErrorText.message(for: error) }
+            }
+        }
+    }
+
+    private func finishApple(_ result: Result<ASAuthorization, Error>) async {
+        guard let start = appleStart else { return }
+        // A nonce works once; get a fresh one for the next try.
+        appleStart = try? await Auth.nativeStart("apple")
+        switch result {
+        case .success(let authorization):
+            busy = true
+            defer { busy = false }
+            do {
+                await app.signedIn(try await Auth.finishApple(start: start, authorization: authorization))
+            } catch {
+                self.error = ErrorText.message(for: error)
+            }
+        case .failure(let failure):
+            if !isCancellation(failure) { error = ErrorText.message(for: failure) }
+        }
+    }
+}
+
+/// A new account (or a lost passkey): confirm the email with a code, then the phone saves a passkey.
+struct EmailSignUpView: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var name = ""
+    @State private var code = ""
+    @State private var sent = false
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Email", text: $email)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .disabled(sent)
+                if sent {
+                    TextField("6-digit code", text: $code)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                    TextField("Your name", text: $name)
+                        .textContentType(.name)
+                }
+            } footer: {
+                Text(sent
+                    ? "We sent a code to \(email.trimmed). Then your phone saves a passkey for \(Brand.name): no password."
+                    : "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps.")
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+            Section {
+                Button(sent ? "Create passkey" : "Send code") { Task { await next() } }
+                    .disabled(busy || email.trimmed.isEmpty || (sent && code.trimmed.count < 6))
+                if busy { ProgressView() }
+            }
+        }
+        .navigationTitle("Create an account")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        }
+    }
+
+    private func next() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            if !sent {
+                try await Auth.sendCode(email: email.trimmed)
+                sent = true
+            } else {
+                let session = try await Auth.createPasskey(email: email.trimmed, code: code.trimmed, name: name.trimmed)
+                dismiss()
+                await app.signedIn(session)
+            }
+        } catch {
+            if !isCancellation(error) { self.error = ErrorText.message(for: error) }
+        }
+    }
+}

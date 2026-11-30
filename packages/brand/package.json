@@ -7,5 +7,8 @@
   "exports": {
     ".": "./index.ts",
     "./brand.json": "./brand.json"
+  },
+  "scripts": {
+    "gen:swift": "node gen-swift.mjs"
   }
 }

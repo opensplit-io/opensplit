@@ -1,0 +1,70 @@
+import Foundation
+
+/// Plain-language text for the API's error codes (the same text as
+/// apps/web/src/lib/errors.ts).
+enum ErrorText {
+    private static let messages: [String: String] = [
+        "offline": "You seem to be offline. Check your connection and try again.",
+        "unauthorized": "Please sign in again.",
+        "not_found": "That no longer exists, or you do not have access to it.",
+        "bad_request": "Something in the form is not right.",
+        "bad_email": "That email address does not look right.",
+        "code_invalid": "That code is wrong or has expired. Ask for a new one.",
+        "too_many_codes": "Too many codes were sent. Wait a while and try again.",
+        "passkey_invalid": "The passkey could not be checked. Try again.",
+        "passkey_unknown": "This passkey is not known here. Create an account or use another sign-in method.",
+        "passkey_exists": "That passkey is already saved.",
+        "challenge_invalid": "This sign-in took too long. Start again.",
+        "state_invalid": "This sign-in took too long. Start again.",
+        "link_required": "This email belongs to an account that only signs in with Apple or Google.",
+        "email_taken": "An account already uses that email.",
+        "email_unavailable": "That email cannot be used.",
+        "turnstile_required": "Create your account with Apple or Google in the app, or with a passkey on opensplit.io.",
+        "not_a_friend": "You can only add your friends here.",
+        "not_a_member": "Everyone in a group expense must be in the group.",
+        "actor_not_in_expense": "You must be part of an expense outside a group.",
+        "not_settled": "Settle up first. This person still has a balance.",
+        "nothing_owed": "This friend does not owe you anything.",
+        "no_email": "This friend has no email address yet.",
+        "reminded_recently": "You already sent a reminder today.",
+        "version_conflict": "Someone else changed this at the same time. Your view is now up to date: check it and save again.",
+        "deleted": "This expense was deleted.",
+        "duplicate_user": "The same person is in there twice.",
+        "receipt_saved": "This receipt is already saved as an expense.",
+        "no_image": "Add a photo of the receipt first.",
+        "not_a_receipt": "That photo does not look like a receipt. Try a sharper photo, or type the items.",
+        "unassigned_items": "Some items have nobody yet. Claim them, or use “Split the rest evenly”.",
+        "pro_required": "Reading receipts with AI is part of Pro. You can still type the items.",
+        "needs_key": "This server has no AI key. You can still type the items.",
+        "scan_quota": "You have used this month’s receipt scans. Type the items instead.",
+        "ai_failed": "The AI could not read this. Try again, or type the items.",
+        "image_too_large": "That photo is too large.",
+        "invite_invalid": "This invite link is no longer valid.",
+        // Money core codes
+        "bad_amount": "Enter an amount above zero.",
+        "too_many_decimals": "That currency does not use that many decimals.",
+        "unknown_currency": "That currency is not supported.",
+        "negative_amount": "Amounts cannot be negative here.",
+        "no_participants": "Choose at least one person to split with.",
+        "sum_mismatch": "The amounts do not add up to the total.",
+        "percent_total": "The percentages must add up to 100%.",
+        "zero_weights": "Give at least one person a share.",
+        "adjustment_exceeds_total": "The adjustments are larger than the total.",
+        "negative_share": "A discount makes someone’s share negative.",
+        "unassigned_item": "Every item needs at least one person.",
+        "paid_mismatch": "What people paid must add up to the total.",
+    ]
+
+    static func message(code: String, status: Int = 400) -> String {
+        messages[code] ?? (status >= 500 ? "Something went wrong on our side. Try again." : "Something went wrong. Try again.")
+    }
+
+    static func message(for error: Error) -> String {
+        if let api = error as? APIError { return message(code: api.code, status: api.status) }
+        if let money = error as? MoneyErrorLike { return message(code: money.codeString) }
+        return error.localizedDescription
+    }
+}
+
+/// Lets ErrorText read MoneyCore errors without the views importing MoneyCore.
+protocol MoneyErrorLike { var codeString: String { get } }
