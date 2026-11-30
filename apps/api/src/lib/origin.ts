@@ -21,11 +21,14 @@ export function appOrigin(c: Context<AppEnv>): string {
   const url = new URL(c.req.url);
   const host = c.req.header('X-Forwarded-Host')?.split(',')[0]?.trim() || c.req.header('Host') || url.host;
   // A tunnel can end TLS before the dev server, so the scheme is not always
-  // known here. The browser's own Origin header is right when its host matches.
+  // known here. The browser's Origin header gives it, but only when its host
+  // is the host this request was sent to. Otherwise a cross-site page could
+  // name itself as the origin and pass the CSRF check.
   const sent = c.req.header('Origin');
   if (sent) {
     try {
-      if (new URL(sent).host === host) return sent;
+      const parsed = new URL(sent);
+      if (parsed.host === host) return parsed.origin;
     } catch {
       // Not a URL: fall through.
     }

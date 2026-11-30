@@ -300,6 +300,17 @@ describe('cookie sessions need the app origin for writes (CSRF)', () => {
     expect((await call('/api/auth/logout', { cookie, origin: null, json: {} })).status).toBe(403);
     expect((await call('/api/me', { cookie, origin: null })).status).toBe(200);
   });
+
+  it('in local dev, an origin that names a different host is still refused', async () => {
+    const { cookie } = await signUp(uniqueEmail('csrf2'));
+    const evil = await call('/api/auth/logout', {
+      cookie,
+      origin: 'http://evil.example',
+      headers: { Host: 'localhost:5173' },
+      json: {},
+    });
+    expect(evil.status).toBe(403);
+  });
 });
 
 describe('Sign in with Google and Apple from the apps', () => {

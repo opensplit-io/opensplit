@@ -4,6 +4,13 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The web app (apps/web) is served as static assets by this same Worker.
+  // The Vite plugin fills in the directory at build time. /api and /.well-known
+  // reach the Worker first; every other unknown path gets index.html (SPA).
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/.well-known/*"]
+  },
   "d1_databases": [
     {
       "binding": "DB",

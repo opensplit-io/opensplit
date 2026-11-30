@@ -1,0 +1,381 @@
+import { CURRENCIES } from '@opensplit/core';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { KeyRound, LogOut, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useApp } from '../components/app-context';
+import { PageHeader } from '../components/layout';
+import { useToast } from '../components/toast';
+import { Button, Card, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
+import { api } from '../lib/api';
+import { messageFor } from '../lib/errors';
+import { relativeTime } from '../lib/format';
+import { useT } from '../lib/i18n';
+import { addPasskey, browserSupportsWebAuthn, wasCancelled } from '../lib/passkey';
+import { queryClient, refreshAll, useProviders } from '../lib/query';
+import { getTheme, setTheme, type Theme } from '../lib/theme';
+import type { Me, PaymentHandles } from '../lib/types';
+
+export function SettingsPage() {
+  const t = useT();
+  const { me } = useApp();
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('settings.title', 'Settings')} />
+      <Profile me={me} />
+      <PaymentApps me={me} />
+      <SignInMethods me={me} />
+      <Notifications />
+      <Appearance />
+      <SignOut />
+    </div>
+  );
+}
+
+function Section({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {body && <p className="mt-0.5 mb-4 text-sm text-zinc-500">{body}</p>}
+      {!body && <div className="mb-4" />}
+      {children}
+    </Card>
+  );
+}
+
+function Profile({ me }: { me: Me }) {
+  const t = useT();
+  const toast = useToast();
+  const [name, setName] = useState(me.name);
+  const [currency, setCurrency] = useState(me.defaultCurrency);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/me', {
+        method: 'PATCH',
+        json: { name: name.trim(), defaultCurrency: currency, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      });
+      await refreshAll();
+      toast.show(t('settings.saved', 'Saved'));
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title={t('settings.profile', 'Your profile')}>
+      <form onSubmit={(e) => void save(e)} className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('settings.name', 'Name')}>{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />}</Field>
+        <Field label={t('settings.email', 'Email')} hint={me.emailVerified ? t('settings.verified', 'Confirmed') : undefined}>
+          {(id) => <Input id={id} value={me.email ?? ''} disabled />}
+        </Field>
+        <Field label={t('settings.currency', 'Default currency')}>
+          {(id) => (
+            <Select id={id} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} ({c.symbol})
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div className="flex items-end">
+          <Button type="submit" variant="primary" busy={busy} disabled={!name.trim()}>
+            {t('common.save', 'Save')}
+          </Button>
+        </div>
+        <div className="sm:col-span-2">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+const APPS: { key: keyof PaymentHandles; label: string; placeholder: string }[] = [
+  { key: 'venmo', label: 'Venmo', placeholder: '@your-name' },
+  { key: 'paypal', label: 'PayPal.me', placeholder: 'yourname' },
+  { key: 'cashapp', label: 'Cash App', placeholder: '$yourname' },
+  { key: 'revolut', label: 'Revolut', placeholder: 'yourname' },
+  { key: 'monzo', label: 'Monzo', placeholder: 'yourname' },
+  { key: 'upi', label: 'UPI', placeholder: 'name@bank' },
+];
+
+function PaymentApps({ me }: { me: Me }) {
+  const t = useT();
+  const toast = useToast();
+  const [handles, setHandles] = useState<PaymentHandles>(me.paymentHandles ?? {});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const all = Object.fromEntries(APPS.map((a) => [a.key, handles[a.key] ?? '']));
+      await api('/api/me', { method: 'PATCH', json: { paymentHandles: all } });
+      await refreshAll();
+      toast.show(t('settings.saved', 'Saved'));
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section
+      title={t('settings.payments', 'Get paid faster')}
+      body={t('settings.paymentsBody', 'When friends settle up with you, they get a button that opens their app with your name and the amount filled in. OpenSplit never touches the money.')}
+    >
+      <form onSubmit={(e) => void save(e)} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {APPS.map((app) => (
+            <Field key={app.key} label={app.label}>
+              {(id) => (
+                <Input id={id} value={handles[app.key] ?? ''} onChange={(e) => setHandles({ ...handles, [app.key]: e.target.value })} placeholder={app.placeholder} autoComplete="off" />
+              )}
+            </Field>
+          ))}
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" variant="primary" busy={busy}>
+          {t('common.save', 'Save')}
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
+interface Methods {
+  passkeys: { id: string; name: string | null; backedUp: boolean; createdAt: number; lastUsedAt: number | null }[];
+  identities: { id: string; provider: 'apple' | 'google'; email: string | null; createdAt: number }[];
+}
+
+function SignInMethods({ me }: { me: Me }) {
+  const t = useT();
+  const toast = useToast();
+  const providers = useProviders().data;
+  const methods = useQuery({ queryKey: ['methods'], queryFn: () => api<Methods>('/api/auth/methods') });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (key: string, task: () => Promise<unknown>, done?: string) => {
+    setBusy(key);
+    setError(null);
+    try {
+      await task();
+      await queryClient.invalidateQueries({ queryKey: ['methods'] });
+      await queryClient.invalidateQueries({ queryKey: ['me'] });
+      if (done) toast.show(done);
+    } catch (e) {
+      if (!wasCancelled(e)) setError(messageFor(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const data = methods.data;
+  const total = (data?.passkeys.length ?? 0) + (data?.identities.length ?? 0);
+  const linked = new Set(data?.identities.map((i) => i.provider));
+
+  return (
+    <Section title={t('settings.signIn', 'Sign-in methods')} body={t('settings.signInBody', 'OpenSplit has no passwords. Keep at least two ways in, so losing one device does not lock you out.')}>
+      {methods.isPending ? (
+        <PageLoading />
+      ) : (
+        <div className="space-y-4">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {data?.passkeys.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <KeyRound className="size-5 text-zinc-400" />
+                <span className="flex-1">
+                  <span className="font-medium">{p.name ?? t('settings.passkey', 'Passkey')}</span>
+                  <span className="block text-xs text-zinc-500">
+                    {p.backedUp ? t('settings.synced', 'Synced to your cloud keychain') : t('settings.deviceOnly', 'On one device only')} ·{' '}
+                    {p.lastUsedAt ? t('settings.lastUsed', 'last used {{when}}', { when: relativeTime(p.lastUsedAt) }) : t('settings.added', 'added {{when}}', { when: relativeTime(p.createdAt) })}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Trash2 className="size-4" />}
+                  disabled={total <= 1}
+                  busy={busy === p.id}
+                  onClick={() => void run(p.id, () => api(`/api/auth/passkeys/${p.id}`, { method: 'DELETE' }), t('settings.removed', 'Removed'))}
+                >
+                  {t('common.remove', 'Remove')}
+                </Button>
+              </li>
+            ))}
+            {data?.identities.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="flex size-5 items-center justify-center text-xs font-bold text-zinc-400">{i.provider === 'apple' ? '' : 'G'}</span>
+                <span className="flex-1">
+                  <span className="font-medium">{i.provider === 'apple' ? 'Apple' : 'Google'}</span>
+                  {i.email && <span className="block text-xs text-zinc-500">{i.email}</span>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Trash2 className="size-4" />}
+                  disabled={total <= 1}
+                  busy={busy === i.id}
+                  onClick={() => void run(i.id, () => api(`/api/auth/identities/${i.id}`, { method: 'DELETE' }), t('settings.unlinked', 'Unlinked'))}
+                >
+                  {t('settings.unlink', 'Unlink')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            {browserSupportsWebAuthn() && providers?.passkey !== false && (
+              <Button icon={<KeyRound className="size-4" />} busy={busy === 'add'} onClick={() => void run('add', addPasskey, t('settings.passkeyAdded', 'Passkey added'))}>
+                {t('settings.addPasskey', 'Add a passkey')}
+              </Button>
+            )}
+            {providers?.apple && !linked.has('apple') && (
+              <a href="/api/auth/apple/start?link=1&redirect=/settings" className="inline-flex h-10 items-center rounded-xl px-4 text-sm font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:ring-zinc-700 dark:hover:bg-zinc-800">
+                {t('settings.linkApple', 'Link Apple')}
+              </a>
+            )}
+            {providers?.google && !linked.has('google') && (
+              <a href="/api/auth/google/start?link=1&redirect=/settings" className="inline-flex h-10 items-center rounded-xl px-4 text-sm font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:ring-zinc-700 dark:hover:bg-zinc-800">
+                {t('settings.linkGoogle', 'Link Google')}
+              </a>
+            )}
+          </div>
+          <div className="flex items-start justify-between gap-4 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
+            <div>
+              <p className="text-sm font-medium">{t('settings.recoveryOnly', 'Recover only with Apple or Google')}</p>
+              <p className="text-xs text-zinc-500">{t('settings.recoveryOnlyBody', 'Turn off email-code recovery. Safer if someone could read your email. Needs Apple or Google linked first.')}</p>
+            </div>
+            <Toggle
+              checked={me.emailRecoveryDisabled}
+              label={t('settings.recoveryOnly', 'Recover only with Apple or Google')}
+              onChange={(value) => void run('recovery', () => api('/api/auth/recovery', { method: 'PUT', json: { emailRecoveryDisabled: value } }))}
+            />
+          </div>
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+interface Pref {
+  event: string;
+  email: boolean;
+  push: boolean;
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  expense_added: 'An expense is added',
+  expense_updated: 'An expense is edited or deleted',
+  comment_added: 'Someone comments on an expense',
+  payment_added: 'Someone records a payment',
+  added_to_group: 'You are added to a group',
+  friend_added: 'Someone adds you as a friend',
+  reminder: 'A friend reminds you to settle up',
+  monthly_summary: 'Monthly summary',
+};
+
+function Notifications() {
+  const t = useT();
+  const prefs = useQuery({ queryKey: ['notifications'], queryFn: async () => (await api<{ prefs: Pref[] }>('/api/me/notifications')).prefs });
+  const [error, setError] = useState<string | null>(null);
+  const update = async (next: Pref) => {
+    setError(null);
+    const all = (prefs.data ?? []).map((p) => (p.event === next.event ? next : p));
+    queryClient.setQueryData(['notifications'], all);
+    try {
+      await api('/api/me/notifications', { method: 'PUT', json: { prefs: [next] } });
+    } catch (e) {
+      setError(messageFor(e));
+      await prefs.refetch();
+    }
+  };
+  return (
+    <Section title={t('settings.notifications', 'Notifications')} body={t('settings.notificationsBody', 'Push notifications go to the OpenSplit phone apps.')}>
+      {prefs.isPending ? (
+        <PageLoading />
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-zinc-500">
+              <th className="pb-2 font-medium">{t('settings.when', 'When')}</th>
+              <th className="w-16 pb-2 text-center font-medium">{t('settings.emailCol', 'Email')}</th>
+              <th className="w-16 pb-2 text-center font-medium">{t('settings.pushCol', 'Push')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {(prefs.data ?? []).map((p) => (
+              <tr key={p.event}>
+                <td className="py-2.5">{t(`notify.${p.event}`, EVENT_LABELS[p.event] ?? p.event)}</td>
+                <td className="text-center">
+                  <input type="checkbox" className="size-4 accent-brand-500" checked={p.email} onChange={(e) => void update({ ...p, email: e.target.checked })} aria-label={`${EVENT_LABELS[p.event]}: email`} />
+                </td>
+                <td className="text-center">
+                  <input type="checkbox" className="size-4 accent-brand-500" checked={p.push} onChange={(e) => void update({ ...p, push: e.target.checked })} aria-label={`${EVENT_LABELS[p.event]}: push`} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+    </Section>
+  );
+}
+
+function Appearance() {
+  const t = useT();
+  const [theme, set] = useState<Theme>(getTheme());
+  return (
+    <Section title={t('settings.appearance', 'Appearance')}>
+      <Segmented
+        value={theme}
+        onChange={(value) => {
+          set(value);
+          setTheme(value);
+        }}
+        options={[
+          { value: 'light', label: <span className="flex items-center gap-1.5"><Sun className="size-4" />{t('settings.light', 'Light')}</span> },
+          { value: 'dark', label: <span className="flex items-center gap-1.5"><Moon className="size-4" />{t('settings.dark', 'Dark')}</span> },
+          { value: 'system', label: <span className="flex items-center gap-1.5"><Monitor className="size-4" />{t('settings.system', 'System')}</span> },
+        ]}
+      />
+    </Section>
+  );
+}
+
+function SignOut() {
+  const t = useT();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex justify-center pb-4">
+      <Button
+        variant="ghost"
+        icon={<LogOut className="size-4" />}
+        busy={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await api('/api/auth/logout', { json: {} });
+          } finally {
+            queryClient.clear();
+            await navigate({ to: '/signin' });
+          }
+        }}
+      >
+        {t('settings.signOut', 'Sign out')}
+      </Button>
+    </div>
+  );
+}

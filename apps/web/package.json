@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply opensplit --local --config ../api/wrangler.jsonc && vite",
+    "dev": "wrangler d1 migrations apply opensplit --local --config ../api/wrangler.jsonc --persist-to .wrangler/state && vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

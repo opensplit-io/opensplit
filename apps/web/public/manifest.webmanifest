@@ -1,0 +1,11 @@
+{
+  "name": "OpenSplit",
+  "short_name": "OpenSplit",
+  "description": "Split expenses with friends. Free and open source.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0E9F6E",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
