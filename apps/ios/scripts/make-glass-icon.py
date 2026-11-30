@@ -62,7 +62,8 @@ STEM_W = 0.034          # half-width of the stem and of the blunt tip
 GAP = 0.016             # width of every hollow line
 TIP_CUT = 0.045         # where the dark tip is cut off
 ROTATE = 11             # turn of the whole mark (degrees, clockwise): the stem at the top
-SIZE = 680              # the mark's longer side on the 1024 canvas
+SIZE = 666              # the mark's longer side on the 1024 canvas
+NUDGE = (14, 14)        # optical centring on the 1024 canvas: right, down
 
 # Hollow ridge lines: (position across the fruit, -1 inner edge .. +1 outer back,
 # start and end along the spine, half-width).
@@ -183,7 +184,7 @@ _cx, _cy = (_box[0] * 0.55 + _area[0] * 0.45), (_box[1] * 0.55 + _area[1] * 0.45
 
 def canvas(p: Point) -> Point:
     x, y = _turn(p)
-    return (512 + (x - _cx) * _scale, 512 + (y - _cy) * _scale)
+    return (512 + NUDGE[0] + (x - _cx) * _scale, 512 + NUDGE[1] + (y - _cy) * _scale)
 
 
 def path(*polys: list[Point]) -> str:
