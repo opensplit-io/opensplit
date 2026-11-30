@@ -31,6 +31,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: iOS brand constants match brand.json
+        run: node packages/brand/gen-swift.mjs && git diff --exit-code apps/ios/Shared/Brand.swift
       - run: pnpm typecheck
       - run: pnpm test
       - name: Build (production config)

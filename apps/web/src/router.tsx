@@ -1,19 +1,23 @@
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from '@tanstack/react-router';
 import { AppLayout } from './components/layout';
 import { ActivityPage } from './pages/activity';
-import { AllExpensesPage } from './pages/all-expenses';
-import { ChartsPage } from './pages/charts';
 import { DashboardPage } from './pages/dashboard';
 import { FriendPage } from './pages/friend';
 import { FriendsPage } from './pages/friends';
 import { GroupPage } from './pages/group';
 import { GroupsPage } from './pages/groups';
-import { InvitePage } from './pages/invite';
-import { PrivacyPage, TermsPage } from './pages/legal';
 import { NotFoundPage } from './pages/not-found';
-import { ReceiptPage } from './pages/receipt';
-import { SettingsPage } from './pages/settings';
-import { SignInPage } from './pages/sign-in';
+
+// Pages people open less often load on first visit, so the first screen is faster.
+// Sign-in is one of them: someone who is signed in never needs the passkey code.
+const SignInPage = lazyRouteComponent(() => import('./pages/sign-in'), 'SignInPage');
+const InvitePage = lazyRouteComponent(() => import('./pages/invite'), 'InvitePage');
+const TermsPage = lazyRouteComponent(() => import('./pages/legal'), 'TermsPage');
+const PrivacyPage = lazyRouteComponent(() => import('./pages/legal'), 'PrivacyPage');
+const AllExpensesPage = lazyRouteComponent(() => import('./pages/all-expenses'), 'AllExpensesPage');
+const ChartsPage = lazyRouteComponent(() => import('./pages/charts'), 'ChartsPage');
+const ReceiptPage = lazyRouteComponent(() => import('./pages/receipt'), 'ReceiptPage');
+const SettingsPage = lazyRouteComponent(() => import('./pages/settings'), 'SettingsPage');
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFoundPage });
 
