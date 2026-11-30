@@ -1,0 +1,177 @@
+{
+  "cases": [
+    {
+      "name": "ten dollars split equally three ways, one payer",
+      "input": { "currency": "USD", "total": "10.00", "payers": [{ "user": "a", "amount": "10.00" }], "split": { "kind": "equal", "participants": ["a", "b", "c"] } },
+      "expect": { "total": 1000, "lines": [
+        { "user": "a", "paid": 1000, "owed": 334, "net": 666 },
+        { "user": "b", "paid": 0, "owed": 333, "net": -333 },
+        { "user": "c", "paid": 0, "owed": 333, "net": -333 }
+      ] }
+    },
+    {
+      "name": "equal split on a subset; the payer is not in the split",
+      "input": { "currency": "USD", "total": "30", "payers": [{ "user": "a", "amount": "30" }], "split": { "kind": "equal", "participants": ["b", "c"] } },
+      "expect": { "total": 3000, "lines": [
+        { "user": "b", "paid": 0, "owed": 1500, "net": -1500 },
+        { "user": "c", "paid": 0, "owed": 1500, "net": -1500 },
+        { "user": "a", "paid": 3000, "owed": 0, "net": 3000 }
+      ] }
+    },
+    {
+      "name": "exact amounts",
+      "input": { "currency": "USD", "total": "50", "payers": [{ "user": "b", "amount": "50" }], "split": { "kind": "exact", "shares": [{ "user": "a", "amount": "20" }, { "user": "b", "amount": "30" }] } },
+      "expect": { "total": 5000, "lines": [
+        { "user": "a", "paid": 0, "owed": 2000, "net": -2000 },
+        { "user": "b", "paid": 5000, "owed": 3000, "net": 2000 }
+      ] }
+    },
+    {
+      "name": "exact amounts that do not add up",
+      "input": { "currency": "USD", "total": "50", "payers": [{ "user": "b", "amount": "50" }], "split": { "kind": "exact", "shares": [{ "user": "a", "amount": "20" }, { "user": "b", "amount": "25" }] } },
+      "error": "sum_mismatch"
+    },
+    {
+      "name": "a negative exact share",
+      "input": { "currency": "USD", "total": "10", "payers": [{ "user": "b", "amount": "10" }], "split": { "kind": "exact", "shares": [{ "user": "a", "amount": "-5" }, { "user": "b", "amount": "15" }] } },
+      "error": "negative_amount"
+    },
+    {
+      "name": "percentages with thirds",
+      "input": { "currency": "USD", "total": "100", "payers": [{ "user": "a", "amount": "100" }], "split": { "kind": "percent", "shares": [{ "user": "a", "percent": "33.3333" }, { "user": "b", "percent": "33.3333" }, { "user": "c", "percent": "33.3334" }] } },
+      "expect": { "total": 10000, "lines": [
+        { "user": "a", "paid": 10000, "owed": 3333, "net": 6667 },
+        { "user": "b", "paid": 0, "owed": 3333, "net": -3333 },
+        { "user": "c", "paid": 0, "owed": 3334, "net": -3334 }
+      ] }
+    },
+    {
+      "name": "percentages that do not add up to 100",
+      "input": { "currency": "USD", "total": "100", "payers": [{ "user": "a", "amount": "100" }], "split": { "kind": "percent", "shares": [{ "user": "a", "percent": "50" }, { "user": "b", "percent": "40" }] } },
+      "error": "percent_total"
+    },
+    {
+      "name": "shares 1:2:3",
+      "input": { "currency": "USD", "total": "90", "payers": [{ "user": "c", "amount": "90" }], "split": { "kind": "shares", "shares": [{ "user": "a", "shares": "1" }, { "user": "b", "shares": "2" }, { "user": "c", "shares": "3" }] } },
+      "expect": { "total": 9000, "lines": [
+        { "user": "a", "paid": 0, "owed": 1500, "net": -1500 },
+        { "user": "b", "paid": 0, "owed": 3000, "net": -3000 },
+        { "user": "c", "paid": 9000, "owed": 4500, "net": 4500 }
+      ] }
+    },
+    {
+      "name": "fractional shares",
+      "input": { "currency": "USD", "total": "10", "payers": [{ "user": "a", "amount": "10" }], "split": { "kind": "shares", "shares": [{ "user": "a", "shares": "1.5" }, { "user": "b", "shares": "1" }] } },
+      "expect": { "total": 1000, "lines": [
+        { "user": "a", "paid": 1000, "owed": 600, "net": 400 },
+        { "user": "b", "paid": 0, "owed": 400, "net": -400 }
+      ] }
+    },
+    {
+      "name": "adjustment on top of an equal split",
+      "input": { "currency": "USD", "total": "100", "payers": [{ "user": "b", "amount": "100" }], "split": { "kind": "adjustment", "shares": [{ "user": "a", "adjustment": "10" }, { "user": "b", "adjustment": "0" }, { "user": "c", "adjustment": "0" }] } },
+      "expect": { "total": 10000, "lines": [
+        { "user": "a", "paid": 0, "owed": 4000, "net": -4000 },
+        { "user": "b", "paid": 10000, "owed": 3000, "net": 7000 },
+        { "user": "c", "paid": 0, "owed": 3000, "net": -3000 }
+      ] }
+    },
+    {
+      "name": "adjustments larger than the total",
+      "input": { "currency": "USD", "total": "10", "payers": [{ "user": "a", "amount": "10" }], "split": { "kind": "adjustment", "shares": [{ "user": "a", "adjustment": "11" }, { "user": "b", "adjustment": "0" }] } },
+      "error": "adjustment_exceeds_total"
+    },
+    {
+      "name": "reimbursement: a received a 60 dollar refund that everyone gets back",
+      "input": { "currency": "USD", "total": "60", "payers": [{ "user": "a", "amount": "60" }], "split": { "kind": "reimbursement", "participants": ["a", "b", "c"] } },
+      "expect": { "total": -6000, "lines": [
+        { "user": "a", "paid": -6000, "owed": -2000, "net": -4000 },
+        { "user": "b", "paid": 0, "owed": -2000, "net": 2000 },
+        { "user": "c", "paid": 0, "owed": -2000, "net": 2000 }
+      ] }
+    },
+    {
+      "name": "two payers, four people",
+      "input": { "currency": "USD", "total": "100", "payers": [{ "user": "a", "amount": "60" }, { "user": "b", "amount": "40" }], "split": { "kind": "equal", "participants": ["a", "b", "c", "d"] } },
+      "expect": { "total": 10000, "lines": [
+        { "user": "a", "paid": 6000, "owed": 2500, "net": 3500 },
+        { "user": "b", "paid": 4000, "owed": 2500, "net": 1500 },
+        { "user": "c", "paid": 0, "owed": 2500, "net": -2500 },
+        { "user": "d", "paid": 0, "owed": 2500, "net": -2500 }
+      ] }
+    },
+    {
+      "name": "payers that do not add up to the total",
+      "input": { "currency": "USD", "total": "100", "payers": [{ "user": "a", "amount": "60" }, { "user": "b", "amount": "30" }], "split": { "kind": "equal", "participants": ["a", "b"] } },
+      "error": "paid_mismatch"
+    },
+    {
+      "name": "each person paid for their own share",
+      "input": { "currency": "USD", "total": "10", "payers": "own_share", "split": { "kind": "equal", "participants": ["a", "b"] } },
+      "expect": { "total": 1000, "lines": [
+        { "user": "a", "paid": 500, "owed": 500, "net": 0 },
+        { "user": "b", "paid": 500, "owed": 500, "net": 0 }
+      ] }
+    },
+    {
+      "name": "yen split three ways",
+      "input": { "currency": "JPY", "total": "1000", "payers": [{ "user": "a", "amount": "1000" }], "split": { "kind": "equal", "participants": ["a", "b", "c"] } },
+      "expect": { "total": 1000, "lines": [
+        { "user": "a", "paid": 1000, "owed": 334, "net": 666 },
+        { "user": "b", "paid": 0, "owed": 333, "net": -333 },
+        { "user": "c", "paid": 0, "owed": 333, "net": -333 }
+      ] }
+    },
+    {
+      "name": "itemized dinner with tax and tip (total worked out from the items)",
+      "input": { "currency": "USD", "payers": [{ "user": "a", "amount": "34.40" }], "split": { "kind": "itemized",
+        "items": [
+          { "name": "Burger", "amount": "12.00", "claims": [{ "user": "a" }] },
+          { "name": "Fries", "amount": "6.00", "claims": [{ "user": "a" }, { "user": "b" }] },
+          { "name": "Beer x3", "amount": "9.00", "claims": [{ "user": "b", "weight": "2" }, { "user": "c", "weight": "1" }] }
+        ],
+        "extras": [{ "kind": "tax", "percent": "8.875" }, { "kind": "tip", "amount": "5.00" }] } },
+      "expect": { "total": 3440, "lines": [
+        { "user": "a", "paid": 3440, "owed": 1911, "net": 1529 },
+        { "user": "b", "paid": 0, "owed": 1147, "net": -1147 },
+        { "user": "c", "paid": 0, "owed": 382, "net": -382 }
+      ] }
+    },
+    {
+      "name": "itemized total that does not match the given total",
+      "input": { "currency": "USD", "total": "35.00", "payers": [{ "user": "a", "amount": "35.00" }], "split": { "kind": "itemized",
+        "items": [
+          { "name": "Burger", "amount": "12.00", "claims": [{ "user": "a" }] },
+          { "name": "Fries", "amount": "6.00", "claims": [{ "user": "a" }, { "user": "b" }] },
+          { "name": "Beer x3", "amount": "9.00", "claims": [{ "user": "b", "weight": "2" }, { "user": "c", "weight": "1" }] }
+        ],
+        "extras": [{ "kind": "tax", "percent": "8.875" }, { "kind": "tip", "amount": "5.00" }] } },
+      "error": "sum_mismatch"
+    },
+    {
+      "name": "an item nobody claimed",
+      "input": { "currency": "USD", "payers": [{ "user": "a", "amount": "10" }], "split": { "kind": "itemized", "items": [{ "name": "Soup", "amount": "10", "claims": [] }] } },
+      "error": "unassigned_item"
+    },
+    {
+      "name": "the same person twice",
+      "input": { "currency": "USD", "total": "10", "payers": [{ "user": "a", "amount": "10" }], "split": { "kind": "equal", "participants": ["a", "a"] } },
+      "error": "duplicate_user"
+    },
+    {
+      "name": "nobody in the split",
+      "input": { "currency": "USD", "total": "10", "payers": [{ "user": "a", "amount": "10" }], "split": { "kind": "equal", "participants": [] } },
+      "error": "no_participants"
+    },
+    {
+      "name": "zero total",
+      "input": { "currency": "USD", "total": "0", "payers": [{ "user": "a", "amount": "0" }], "split": { "kind": "equal", "participants": ["a", "b"] } },
+      "error": "bad_amount"
+    },
+    {
+      "name": "too many decimals in the total",
+      "input": { "currency": "USD", "total": "10.001", "payers": [{ "user": "a", "amount": "10.001" }], "split": { "kind": "equal", "participants": ["a", "b"] } },
+      "error": "too_many_decimals"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "field": [
+    { "name": "plain text", "value": "plain", "expect": "plain" },
+    { "name": "comma", "value": "a,b", "expect": "\"a,b\"" },
+    { "name": "quotes are doubled", "value": "say \"hi\"", "expect": "\"say \"\"hi\"\"\"" },
+    { "name": "line break", "value": "line\nbreak", "expect": "\"line\nbreak\"" },
+    { "name": "formula", "value": "=SUM(A1)", "expect": "'=SUM(A1)" },
+    { "name": "leading minus in text", "value": "-5 dollars", "expect": "'-5 dollars" },
+    { "name": "leading at sign", "value": "@user", "expect": "'@user" },
+    { "name": "leading space", "value": " padded", "expect": "\" padded\"" },
+    { "name": "empty", "value": "", "expect": "" },
+    { "name": "formula with a comma", "value": "+1,2", "expect": "\"'+1,2\"" },
+    { "name": "a raw amount is never prefixed", "value": "-3.50", "raw": true, "expect": "-3.50" }
+  ],
+  "export": [
+    {
+      "name": "Splitwise column layout",
+      "people": ["Ana", "Ben"],
+      "rows": [
+        { "date": "2026-11-27", "description": "Dinner, downtown", "category": "Dining out", "currency": "USD", "cost": 3000, "nets": [1500, -1500] },
+        { "date": "2026-11-28", "description": "=cmd", "category": "General", "currency": "JPY", "cost": 1000, "nets": [-500, 500] }
+      ],
+      "expect": "Date,Description,Category,Cost,Currency,Ana,Ben\r\n2026-11-27,\"Dinner, downtown\",Dining out,30.00,USD,15.00,-15.00\r\n2026-11-28,'=cmd,General,1000,JPY,-500,500\r\n"
+    }
+  ]
+}

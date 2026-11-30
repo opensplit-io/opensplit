@@ -1,0 +1,39 @@
+{
+  "parse": [
+    { "name": "two decimals", "text": "12.34", "currency": "USD", "expect": 1234 },
+    { "name": "one decimal is padded", "text": "12.3", "currency": "USD", "expect": 1230 },
+    { "name": "whole number", "text": "12", "currency": "USD", "expect": 1200 },
+    { "name": "cents only", "text": "0.05", "currency": "USD", "expect": 5 },
+    { "name": "negative", "text": "-3.5", "currency": "USD", "expect": -350 },
+    { "name": "spaces are trimmed", "text": " 7.5 ", "currency": "USD", "expect": 750 },
+    { "name": "yen has no decimals", "text": "1000", "currency": "JPY", "expect": 1000 },
+    { "name": "dinar has three decimals", "text": "1.234", "currency": "KWD", "expect": 1234 },
+    { "name": "bitcoin has eight decimals", "text": "0.00000001", "currency": "BTC", "expect": 1 },
+    { "name": "too many decimals for USD", "text": "12.345", "currency": "USD", "error": "too_many_decimals" },
+    { "name": "any decimals for JPY", "text": "1000.5", "currency": "JPY", "error": "too_many_decimals" },
+    { "name": "four decimals for KWD", "text": "1.2345", "currency": "KWD", "error": "too_many_decimals" },
+    { "name": "thousands separator", "text": "1,000", "currency": "USD", "error": "bad_amount" },
+    { "name": "empty", "text": "", "currency": "USD", "error": "bad_amount" },
+    { "name": "letters", "text": "abc", "currency": "USD", "error": "bad_amount" },
+    { "name": "leading dot", "text": ".5", "currency": "USD", "error": "bad_amount" },
+    { "name": "trailing dot", "text": "5.", "currency": "USD", "error": "bad_amount" },
+    { "name": "unknown currency", "text": "12.34", "currency": "XYZ", "error": "unknown_currency" }
+  ],
+  "format": [
+    { "minor": 1234, "currency": "USD", "expect": "12.34" },
+    { "minor": 5, "currency": "USD", "expect": "0.05" },
+    { "minor": -5, "currency": "USD", "expect": "-0.05" },
+    { "minor": 0, "currency": "USD", "expect": "0.00" },
+    { "minor": -350, "currency": "USD", "expect": "-3.50" },
+    { "minor": 1000, "currency": "JPY", "expect": "1000" },
+    { "minor": 1234, "currency": "KWD", "expect": "1.234" },
+    { "minor": 1, "currency": "BTC", "expect": "0.00000001" }
+  ],
+  "percentOf": [
+    { "name": "tax rounds half up", "amount": 10000, "percent": "8.875", "expect": 888 },
+    { "name": "rounds up above half", "amount": 1999, "percent": "20", "expect": 400 },
+    { "name": "rounds down below half", "amount": 1001, "percent": "10", "expect": 100 },
+    { "name": "exactly half", "amount": 5, "percent": "10", "expect": 1 },
+    { "name": "zero amount", "amount": 0, "percent": "18", "expect": 0 }
+  ]
+}

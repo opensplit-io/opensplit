@@ -1,0 +1,16 @@
+{
+  "cases": [
+    { "name": "ten dollars three ways", "total": 1000, "weights": [1, 1, 1], "expect": [334, 333, 333] },
+    { "name": "one dollar three ways", "total": 100, "weights": [1, 1, 1], "expect": [34, 33, 33] },
+    { "name": "odd cent two ways", "total": 1001, "weights": [1, 1], "expect": [501, 500] },
+    { "name": "largest remainder wins", "total": 10, "weights": [1, 2, 3], "expect": [2, 3, 5] },
+    { "name": "exact division", "total": 7, "weights": [3, 3, 1], "expect": [3, 3, 1] },
+    { "name": "ties go to the lower index", "total": 2, "weights": [1, 1, 1], "expect": [1, 1, 0] },
+    { "name": "five cents eight ways", "total": 5, "weights": [1, 1, 1, 1, 1, 1, 1, 1], "expect": [1, 1, 1, 1, 1, 0, 0, 0] },
+    { "name": "negative total", "total": -100, "weights": [1, 1, 1], "expect": [-34, -33, -33] },
+    { "name": "zero total", "total": 0, "weights": [1, 1], "expect": [0, 0] },
+    { "name": "a zero weight gets nothing", "total": 5, "weights": [0, 1], "expect": [0, 5] },
+    { "name": "all weights zero", "total": 5, "weights": [0, 0], "error": "zero_weights" },
+    { "name": "no weights", "total": 5, "weights": [], "error": "no_participants" }
+  ]
+}

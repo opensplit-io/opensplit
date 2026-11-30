@@ -1,0 +1,118 @@
+{
+  "net": [
+    {
+      "name": "two currencies, three expenses",
+      "entries": [
+        { "currency": "USD", "lines": [{ "user": "a", "paid": 1000, "owed": 334, "net": 666 }, { "user": "b", "paid": 0, "owed": 333, "net": -333 }, { "user": "c", "paid": 0, "owed": 333, "net": -333 }] },
+        { "currency": "USD", "lines": [{ "user": "b", "paid": 3000, "owed": 1000, "net": 2000 }, { "user": "a", "paid": 0, "owed": 1000, "net": -1000 }, { "user": "c", "paid": 0, "owed": 1000, "net": -1000 }] },
+        { "currency": "EUR", "lines": [{ "user": "c", "paid": 500, "owed": 0, "net": 500 }, { "user": "a", "paid": 0, "owed": 500, "net": -500 }] }
+      ],
+      "expect": [
+        { "user": "a", "currency": "EUR", "net": -500 },
+        { "user": "c", "currency": "EUR", "net": 500 },
+        { "user": "a", "currency": "USD", "net": -334 },
+        { "user": "b", "currency": "USD", "net": 1667 },
+        { "user": "c", "currency": "USD", "net": -1333 }
+      ]
+    },
+    {
+      "name": "a settled pair is left out",
+      "entries": [
+        { "currency": "USD", "lines": [{ "user": "a", "paid": 500, "owed": 0, "net": 500 }, { "user": "b", "paid": 0, "owed": 500, "net": -500 }] },
+        { "currency": "USD", "lines": [{ "user": "b", "paid": 500, "owed": 0, "net": 500 }, { "user": "a", "paid": 0, "owed": 500, "net": -500 }] }
+      ],
+      "expect": []
+    },
+    {
+      "name": "lines that do not net to zero",
+      "entries": [{ "currency": "USD", "lines": [{ "user": "a", "paid": 100, "owed": 0, "net": 100 }, { "user": "b", "paid": 0, "owed": 50, "net": -50 }] }],
+      "error": "unbalanced"
+    }
+  ],
+  "pairwise": [
+    {
+      "name": "debts follow each expense, then net per pair",
+      "entries": [
+        { "currency": "USD", "lines": [{ "user": "a", "paid": 1000, "owed": 334, "net": 666 }, { "user": "b", "paid": 0, "owed": 333, "net": -333 }, { "user": "c", "paid": 0, "owed": 333, "net": -333 }] },
+        { "currency": "USD", "lines": [{ "user": "b", "paid": 3000, "owed": 1000, "net": 2000 }, { "user": "a", "paid": 0, "owed": 1000, "net": -1000 }, { "user": "c", "paid": 0, "owed": 1000, "net": -1000 }] },
+        { "currency": "EUR", "lines": [{ "user": "c", "paid": 500, "owed": 0, "net": 500 }, { "user": "a", "paid": 0, "owed": 500, "net": -500 }] }
+      ],
+      "expect": [
+        { "from": "a", "to": "c", "currency": "EUR", "amount": 500 },
+        { "from": "a", "to": "b", "currency": "USD", "amount": 667 },
+        { "from": "c", "to": "a", "currency": "USD", "amount": 333 },
+        { "from": "c", "to": "b", "currency": "USD", "amount": 1000 }
+      ]
+    },
+    {
+      "name": "two payers share each debt by what they are owed",
+      "entries": [
+        { "currency": "USD", "lines": [{ "user": "a", "paid": 6000, "owed": 2500, "net": 3500 }, { "user": "b", "paid": 4000, "owed": 2500, "net": 1500 }, { "user": "c", "paid": 0, "owed": 2500, "net": -2500 }, { "user": "d", "paid": 0, "owed": 2500, "net": -2500 }] }
+      ],
+      "expect": [
+        { "from": "c", "to": "a", "currency": "USD", "amount": 1750 },
+        { "from": "c", "to": "b", "currency": "USD", "amount": 750 },
+        { "from": "d", "to": "a", "currency": "USD", "amount": 1750 },
+        { "from": "d", "to": "b", "currency": "USD", "amount": 750 }
+      ]
+    }
+  ],
+  "simplify": [
+    {
+      "name": "two currencies",
+      "balances": [
+        { "user": "a", "currency": "EUR", "net": -500 },
+        { "user": "c", "currency": "EUR", "net": 500 },
+        { "user": "a", "currency": "USD", "net": -334 },
+        { "user": "b", "currency": "USD", "net": 1667 },
+        { "user": "c", "currency": "USD", "net": -1333 }
+      ],
+      "expect": [
+        { "from": "a", "to": "c", "currency": "EUR", "amount": 500 },
+        { "from": "c", "to": "b", "currency": "USD", "amount": 1333 },
+        { "from": "a", "to": "b", "currency": "USD", "amount": 334 }
+      ]
+    },
+    {
+      "name": "a chain collapses to one payment; a zero balance is skipped",
+      "balances": [
+        { "user": "a", "currency": "USD", "net": -100 },
+        { "user": "b", "currency": "USD", "net": 0 },
+        { "user": "c", "currency": "USD", "net": 100 }
+      ],
+      "expect": [{ "from": "a", "to": "c", "currency": "USD", "amount": 100 }]
+    },
+    {
+      "name": "ties go to the smaller user id",
+      "balances": [
+        { "user": "a", "currency": "USD", "net": -50 },
+        { "user": "b", "currency": "USD", "net": -50 },
+        { "user": "c", "currency": "USD", "net": 50 },
+        { "user": "d", "currency": "USD", "net": 50 }
+      ],
+      "expect": [
+        { "from": "a", "to": "c", "currency": "USD", "amount": 50 },
+        { "from": "b", "to": "d", "currency": "USD", "amount": 50 }
+      ]
+    },
+    {
+      "name": "largest debtor pays the largest creditor first",
+      "balances": [
+        { "user": "a", "currency": "USD", "net": -40 },
+        { "user": "b", "currency": "USD", "net": -30 },
+        { "user": "c", "currency": "USD", "net": 20 },
+        { "user": "d", "currency": "USD", "net": 50 }
+      ],
+      "expect": [
+        { "from": "a", "to": "d", "currency": "USD", "amount": 40 },
+        { "from": "b", "to": "c", "currency": "USD", "amount": 20 },
+        { "from": "b", "to": "d", "currency": "USD", "amount": 10 }
+      ]
+    },
+    {
+      "name": "balances that do not net to zero",
+      "balances": [{ "user": "a", "currency": "USD", "net": -40 }, { "user": "b", "currency": "USD", "net": 30 }],
+      "error": "unbalanced"
+    }
+  ]
+}

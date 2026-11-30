@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "name": "dinner with a shared item, a quantity item, tax by percent and a fixed tip",
+      "currency": "USD",
+      "items": [
+        { "name": "Burger", "amount": "12.00", "claims": [{ "user": "a" }] },
+        { "name": "Fries", "amount": "6.00", "claims": [{ "user": "a" }, { "user": "b" }] },
+        { "name": "Beer x3", "amount": "9.00", "claims": [{ "user": "b", "weight": "2" }, { "user": "c", "weight": "1" }] }
+      ],
+      "extras": [{ "kind": "tax", "percent": "8.875" }, { "kind": "tip", "amount": "5.00" }],
+      "expect": {
+        "subtotal": 2700,
+        "total": 3440,
+        "people": [
+          { "user": "a", "items": 1500, "extras": [{ "kind": "tax", "amount": 133 }, { "kind": "tip", "amount": 278 }], "total": 1911 },
+          { "user": "b", "items": 900, "extras": [{ "kind": "tax", "amount": 80 }, { "kind": "tip", "amount": 167 }], "total": 1147 },
+          { "user": "c", "items": 300, "extras": [{ "kind": "tax", "amount": 27 }, { "kind": "tip", "amount": 55 }], "total": 382 }
+        ]
+      }
+    },
+    {
+      "name": "a discount, then a service charge on the subtotal",
+      "currency": "USD",
+      "items": [
+        { "name": "Pizza", "amount": "20.00", "claims": [{ "user": "a" }, { "user": "b" }] },
+        { "name": "Salad", "amount": "10.00", "claims": [{ "user": "b" }] }
+      ],
+      "extras": [{ "kind": "discount", "amount": "3.00" }, { "kind": "service", "percent": "10" }],
+      "expect": {
+        "subtotal": 3000,
+        "total": 3000,
+        "people": [
+          { "user": "a", "items": 1000, "extras": [{ "kind": "discount", "amount": -100 }, { "kind": "service", "amount": 100 }], "total": 1000 },
+          { "user": "b", "items": 2000, "extras": [{ "kind": "discount", "amount": -200 }, { "kind": "service", "amount": 200 }], "total": 2000 }
+        ]
+      }
+    },
+    {
+      "name": "units of one item split two to one, no extras",
+      "currency": "USD",
+      "items": [{ "name": "Beer x3", "amount": "15.00", "claims": [{ "user": "a", "weight": "2" }, { "user": "b", "weight": "1" }] }],
+      "extras": [],
+      "expect": {
+        "subtotal": 1500,
+        "total": 1500,
+        "people": [
+          { "user": "a", "items": 1000, "extras": [], "total": 1000 },
+          { "user": "b", "items": 500, "extras": [], "total": 500 }
+        ]
+      }
+    },
+    {
+      "name": "a tip on a zero subtotal cannot be split",
+      "currency": "USD",
+      "items": [{ "name": "Tap water", "amount": "0.00", "claims": [{ "user": "a" }] }],
+      "extras": [{ "kind": "tip", "amount": "1.00" }],
+      "error": "zero_weights"
+    },
+    {
+      "name": "a discount larger than the bill",
+      "currency": "USD",
+      "items": [{ "name": "Coffee", "amount": "5.00", "claims": [{ "user": "a" }] }],
+      "extras": [{ "kind": "discount", "amount": "6.00" }],
+      "error": "negative_share"
+    }
+  ]
+}
