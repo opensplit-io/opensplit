@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f8223f12-9d5a-4b2f-9bf2-a1b5396a1af9",
+  "id": "ac5e8a2f-2c12-4f83-a26c-428b5d3e43ce",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activities": {
@@ -2924,6 +2924,20 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "digest_sent_at": {
+          "name": "digest_sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "summary_sent_for": {
+          "name": "summary_sent_for",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",

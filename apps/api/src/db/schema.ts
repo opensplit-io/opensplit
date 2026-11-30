@@ -49,6 +49,10 @@ export const users = sqliteTable('users', {
   paymentHandles: text('payment_handles'),
   /** "Recovery only with Apple or Google": turns off email-code passkey recovery. */
   emailRecoveryDisabled: integer('email_recovery_disabled', { mode: 'boolean' }).notNull().default(false),
+  /** When the daily activity digest email last went out (so nothing is sent twice). */
+  digestSentAt: integer('digest_sent_at'),
+  /** The month ("YYYY-MM") the last monthly summary covered. */
+  summarySentFor: text('summary_sent_for'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: integer('deleted_at'),

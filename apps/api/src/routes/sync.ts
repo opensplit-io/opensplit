@@ -15,6 +15,7 @@ import { groupPayload, loadGroup } from '../lib/groups';
 import { summarize } from '../lib/ledger';
 import { appOrigin } from '../lib/origin';
 import { loadUsers, publicUser } from '../lib/people';
+import { NOTIFICATION_EVENTS, prefsOf } from '../lib/prefs';
 import { currentUserId, requireUser } from '../lib/session';
 import { clampInt, currencySchema, jsonBody } from '../lib/validate';
 
@@ -78,34 +79,7 @@ me.patch('/', async (c) => {
   return c.json(publicMe(await loadUser(c.var.db, id)));
 });
 
-/** Events a user can get email or push for. Defaults: both on, except the ones listed in OFF_BY_DEFAULT. */
-export const NOTIFICATION_EVENTS = [
-  'expense_added',
-  'expense_updated',
-  'comment_added',
-  'payment_added',
-  'added_to_group',
-  'friend_added',
-  'reminder',
-  'monthly_summary',
-] as const;
-const OFF_BY_DEFAULT = new Set(['expense_updated', 'monthly_summary']);
-
-me.get('/notifications', async (c) => {
-  const rows = await c.var.db
-    .select()
-    .from(schema.notificationPrefs)
-    .where(eq(schema.notificationPrefs.userId, currentUserId(c)))
-    .all();
-  const stored = new Map(rows.map((r) => [r.event, r]));
-  return c.json({
-    prefs: NOTIFICATION_EVENTS.map((event) => {
-      const row = stored.get(event);
-      const on = !OFF_BY_DEFAULT.has(event);
-      return { event, email: row ? row.email : on, push: row ? row.push : on };
-    }),
-  });
-});
+me.get('/notifications', async (c) => c.json({ prefs: await prefsOf(c.var.db, currentUserId(c)) }));
 
 me.put('/notifications', async (c) => {
   const body = await jsonBody(

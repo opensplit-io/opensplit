@@ -70,7 +70,7 @@ app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
 export default {
   fetch: app.fetch,
-  /** Cron triggers (wrangler.jsonc "triggers"): daily jobs. See src/jobs.ts. */
+  /** Cron triggers (wrangler.jsonc "triggers"): daily jobs. See src/jobs/index.ts. */
   scheduled: (controller, env, ctx) => {
     ctx.waitUntil(runScheduled(controller.cron, env));
   },

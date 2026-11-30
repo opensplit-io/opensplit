@@ -2,6 +2,7 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { AppEnv } from '../app-env';
 import * as schema from '../db/schema';
+import type { Env } from '../env';
 import { insertRows, type Stmt } from './batch';
 import type { Db } from './db';
 import { newId } from './ids';
@@ -106,9 +107,19 @@ export async function friendIds(db: Db, userId: string): Promise<string[]> {
  * user room, so one ping per person reaches every device they use.
  */
 export function notify(c: Context<AppEnv>, userIds: readonly string[]): void {
-  const namespace = c.env.LIVE;
+  const work = pingUsers(c.env, userIds);
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    void work;
+  }
+}
+
+/** The same ping without a request (scheduled jobs). */
+export async function pingUsers(env: Env, userIds: readonly string[]): Promise<void> {
+  const namespace = env.LIVE;
   if (!namespace) return;
-  const work = Promise.all(
+  await Promise.all(
     [...new Set(userIds)].map(async (id) => {
       try {
         await namespace.getByName(`user:${id}`).notify({ type: 'changed' });
@@ -117,9 +128,4 @@ export function notify(c: Context<AppEnv>, userIds: readonly string[]): void {
       }
     }),
   );
-  try {
-    c.executionCtx.waitUntil(work);
-  } catch {
-    void work;
-  }
 }

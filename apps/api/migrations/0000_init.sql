@@ -408,6 +408,8 @@ CREATE TABLE `users` (
 	`is_placeholder` integer DEFAULT false NOT NULL,
 	`payment_handles` text,
 	`email_recovery_disabled` integer DEFAULT false NOT NULL,
+	`digest_sent_at` integer,
+	`summary_sent_for` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	`deleted_at` integer

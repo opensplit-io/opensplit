@@ -20,6 +20,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@opensplit/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@opensplit/core':
         specifier: workspace:*
         version: link:../../packages/core
