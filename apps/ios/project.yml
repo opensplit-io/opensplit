@@ -26,7 +26,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - OpenSplit
+      - path: OpenSplit
+        excludes: ["*.storekit"]
       - Shared
     dependencies:
       - package: MoneyCore
@@ -115,3 +116,7 @@ schemes:
       targets: [OpenSplitTests]
     run:
       config: Debug
+      # Local StoreKit testing in Xcode: Pro can be "bought" without App Store
+      # Connect. The server accepts these only in local dev (APPLE_EXTRA_ROOT_CA_B64
+      # with Xcode's StoreKit certificate; see docs/billing.md).
+      storeKitConfiguration: OpenSplit/OpenSplit.storekit

@@ -1,4 +1,5 @@
 import MoneyCore
+import StoreKit
 import SwiftUI
 
 // MARK: Home
@@ -259,6 +260,70 @@ struct ActivityRow: View {
 
 // MARK: Account
 
+/// Pro: $5 a month for AI receipt reading, bought with StoreKit 2. Everything else is free.
+struct ProSection: View {
+    @Environment(AppState.self) private var app
+    let ai: AiStatus?
+
+    var body: some View {
+        let store = app.pro
+        Section {
+            if store.isPro {
+                Label {
+                    if store.billing?.current?.status == "grace" {
+                        Text("You have Pro, but the last payment did not go through. Update your payment method in the App Store to keep it.")
+                    } else {
+                        Text("You have Pro.")
+                    }
+                } icon: {
+                    Image(systemName: "sparkles").foregroundStyle(Brand.primary)
+                }
+                if let ai {
+                    Text("\(ai.used) of \(ai.quota) receipt scans used this month.").foregroundStyle(.secondary)
+                }
+                if let expires = store.billing?.current?.expiresAt {
+                    Text("Paid until \(Date(timeIntervalSince1970: Double(expires) / 1000).formatted(date: .abbreviated, time: .omitted)).")
+                        .foregroundStyle(.secondary)
+                }
+                if store.billing?.current?.source == "app_store" {
+                    Button("Manage subscription") {
+                        Task {
+                            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                                try? await AppStore.showManageSubscriptions(in: scene)
+                            }
+                        }
+                    }
+                }
+            } else {
+                if ai?.availability.available == true {
+                    Text(ai?.availability.via == "own" ? "Receipt reading uses your own AI key." : "Receipt reading is on for you in some groups, from a Pro member.")
+                        .foregroundStyle(.secondary)
+                }
+                Button {
+                    Task { await store.buy() }
+                } label: {
+                    HStack {
+                        Label("Get Pro", systemImage: "sparkles")
+                        Spacer()
+                        Text(store.product.map { "\($0.displayPrice) a month" } ?? "$5 a month").foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(store.busy)
+                Button("Restore purchases") { Task { await store.restore() } }
+                    .disabled(store.busy)
+            }
+            if store.busy { ProgressView() }
+            if let message = store.message {
+                Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("\(Brand.name) Pro")
+        } footer: {
+            Text("Everything is free. Pro adds AI receipt reading, and one Pro member turns it on for their groups. It renews monthly until you cancel in the App Store. It pays for the servers and the stores, nothing more.")
+        }
+    }
+}
+
 struct AccountView: View {
     @Environment(AppState.self) private var app
     @State private var name = ""
@@ -267,6 +332,7 @@ struct AccountView: View {
     @State private var ai: AiStatus?
     @State private var saving = false
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
 
     private let codes = MoneyCore.currencies.map(\.code)
 
@@ -296,39 +362,55 @@ struct AccountView: View {
             Section {
                 Button("Save") { Task { await save() } }.disabled(saving || name.trimmed.isEmpty)
             }
-            Section("Receipt reading (AI)") {
-                if let ai {
-                    if ai.pro {
-                        Text("You have Pro: \(ai.used) of \(ai.quota) scans used this month.")
-                    } else if ai.availability.available {
-                        Text("Receipt reading is on for you.")
-                    } else {
-                        Text("Typing receipt items is free. Reading a photo with AI needs Pro or your own key, which you can add on \(Brand.domain).")
-                    }
-                } else {
-                    Text("Typing receipt items and splitting them is free.").foregroundStyle(.secondary)
-                }
-            }
+            ProSection(ai: ai)
             Section {
                 Link("Open \(Brand.domain)", destination: URL(string: Brand.webURL)!)
+                Link("Terms", destination: URL(string: "\(Brand.webURL)/terms")!)
+                Link("Privacy", destination: URL(string: "\(Brand.webURL)/privacy")!)
                 Link("Source code (MIT)", destination: URL(string: Brand.repository)!)
                 Link("Contact support", destination: URL(string: "mailto:\(Brand.supportEmail)")!)
             }
             Section {
                 Button("Sign out", role: .destructive) { confirmSignOut = true }
+                Button("Delete my account", role: .destructive) { confirmDelete = true }
             } footer: {
                 Text("\(Brand.name) \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
             }
         }
         .navigationTitle("Account")
         .onAppear(perform: fill)
-        .task { ai = try? await APIClient.shared.get("/api/ai/status") }
+        .task {
+            ai = try? await APIClient.shared.get("/api/ai/status")
+            await app.pro.load()
+        }
         .confirmationDialog("Sign out of \(Brand.name)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await app.signOut() } }
         } message: {
             if !app.outbox.items.isEmpty {
                 Text("\(app.outbox.items.count) expenses are not synced yet and will be lost.")
             }
+        }
+        .alert("Delete your account?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { Task { await deleteAccount() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteMessage)
+        }
+    }
+
+    private var deleteMessage: String {
+        var text = "This cannot be undone. Settle up first. Your name, email, sign-in methods and settings are removed; shared expenses stay in your friends’ history as “Deleted user”."
+        if app.pro.billing?.current?.source == "app_store" {
+            text += "\n\nYour Pro subscription is billed by Apple. Cancel it in Settings › your name › Subscriptions first, or Apple keeps charging you."
+        }
+        return text
+    }
+
+    private func deleteAccount() async {
+        do {
+            try await app.deleteAccount()
+        } catch {
+            app.show(ErrorText.message(for: error))
         }
     }
 

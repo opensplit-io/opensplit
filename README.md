@@ -17,9 +17,9 @@ Not launched yet. The web app and API work end to end locally. See the [build pl
 | M2 | Web app (all free Splitwise features) | done |
 | M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done (receipt model eval still to run) |
 | M4 | Cloudflare deploy config, CI, self-hosting docs | done, not deployed |
-| M5 | Native iOS app (SwiftUI) | in progress |
-| M6 | OpenSplit Pro billing (App Store, Google Play, Stripe) | after iOS is validated |
-| M7 | Native Android app (Jetpack Compose) | after billing |
+| M5 | Native iOS app (SwiftUI) | built and unit-tested; to be checked by hand on a phone |
+| M6 | OpenSplit Pro billing (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; no store is set up yet ([docs/billing.md](docs/billing.md)) |
+| M7 | Native Android app (Jetpack Compose) | not started |
 
 ## Features
 
@@ -87,6 +87,7 @@ Local development needs no Cloudflare or Resend account. Wrangler runs D1 and R2
 
 - [Architecture](docs/architecture.md)
 - [Self-hosting](docs/self-hosting.md)
+- [Billing (OpenSplit Pro)](docs/billing.md)
 - [Contributing](CONTRIBUTING.md)
 - [Splitwise feature parity](docs/feature-parity.md)
 

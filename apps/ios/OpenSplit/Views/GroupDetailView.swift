@@ -171,6 +171,7 @@ struct GroupSettingsSection: View {
     @State private var person = ""
     @State private var inviteURL: URL?
     @State private var confirmLeave = false
+    @State private var sharing: Bool?
 
     var body: some View {
         Section("Group") {
@@ -181,6 +182,16 @@ struct GroupSettingsSection: View {
         .onAppear {
             name = group.name
             whiteboard = group.whiteboard ?? ""
+        }
+        .task {
+            sharing = (try? await APIClient.shared.get("/api/ai/status?groupId=\(group.id)", as: AiStatus.self))?.sharing ?? nil
+        }
+        if let sharing {
+            Section {
+                Toggle("Share receipt reading", isOn: Binding(get: { sharing }, set: { on in Task { await share(on) } }))
+            } footer: {
+                Text("You have Pro. People in this group can scan receipts too; their scans count toward your monthly scans.")
+            }
         }
         Section {
             TextEditor(text: $whiteboard).frame(minHeight: 90)
@@ -230,6 +241,17 @@ struct GroupSettingsSection: View {
             await app.refresh()
             app.show("Saved")
         } catch {
+            app.show(ErrorText.message(for: error))
+        }
+    }
+
+    private func share(_ on: Bool) async {
+        let before = sharing
+        sharing = on
+        do {
+            try await APIClient.shared.send("PUT", "/api/ai/sponsor/\(group.id)", json: ["enabled": .bool(on)])
+        } catch {
+            sharing = before
             app.show(ErrorText.message(for: error))
         }
     }

@@ -31,6 +31,7 @@ final class AppState {
 
     let api = APIClient.shared
     let outbox = Outbox.shared
+    let pro = ProStore()
     private var live: LiveUpdates?
     private let monitor = NWPathMonitor()
     private var flushTimer: Timer?
@@ -83,6 +84,7 @@ final class AppState {
         live?.stop()
         live = LiveUpdates { [weak self] in Task { @MainActor in await self?.refresh() } }
         live?.start()
+        pro.start()
         PushRegistration.requestAndRegister()
         flushTimer?.invalidate()
         flushTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
@@ -99,9 +101,16 @@ final class AppState {
         signOutLocally()
     }
 
+    /// Delete the account on the server (balances must be settled), then sign out here.
+    func deleteAccount() async throws {
+        try await api.send("DELETE", "/api/me", json: ["confirm": true])
+        signOutLocally()
+    }
+
     func signOutLocally() {
         live?.stop()
         live = nil
+        pro.stop()
         flushTimer?.invalidate()
         Keychain.delete("session")
         api.clearCache()

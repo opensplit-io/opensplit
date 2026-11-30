@@ -339,6 +339,24 @@ struct AiStatus: Decodable {
     let quota: Int
     let used: Int
     let availability: Availability
+    /** In a group, for a Pro member: whether they share receipt reading with it. */
+    let sharing: Bool?
+}
+
+/// GET /api/billing: Pro status and the id StoreKit purchases are tied to.
+struct BillingStatus: Decodable {
+    struct Subscription: Decodable, Hashable {
+        let source: String
+        let status: String
+        let expiresAt: Int64?
+    }
+
+    let pro: Bool
+    let subscriptions: [Subscription]
+    let appAccountToken: String
+
+    /// The subscription that gives Pro now, if any.
+    var current: Subscription? { subscriptions.first { $0.status == "active" || $0.status == "grace" } }
 }
 
 struct SavedExpense: Decodable { let expenseId: String }

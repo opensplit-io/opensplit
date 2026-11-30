@@ -28,3 +28,12 @@ RESEND_API_KEY=
 
 # Cloudflare Turnstile on the email-code form. Empty locally = no check.
 TURNSTILE_SECRET=
+
+# Pro billing (all optional; see docs/billing.md). Use Stripe TEST keys locally.
+# STRIPE_SECRET_KEY=
+# STRIPE_WEBHOOK_SECRET=
+# STRIPE_PRICE_ID=
+# GOOGLE_PLAY_SERVICE_ACCOUNT=
+# GOOGLE_PLAY_RTDN_TOKEN=
+# Xcode StoreKit testing: base64 DER of Xcode's StoreKit certificate (local dev only).
+# APPLE_EXTRA_ROOT_CA_B64=
