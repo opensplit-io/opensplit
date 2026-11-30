@@ -31,7 +31,7 @@ export function ReceiptPage() {
     return (
       <div className="py-10 text-center">
         <ErrorNote>{messageFor(query.error)}</ErrorNote>
-        <Link to="/" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to="/" className="mt-4 inline-block text-sm text-brand-700 dark:text-brand-300 hover:underline">
           {t('receipt.home', 'Go to the dashboard')}
         </Link>
       </div>
@@ -243,7 +243,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                     onClick={() => setActive(p.id)}
                     className={cx(
                       'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm ring-1 transition-colors',
-                      active === p.id ? 'bg-brand-500 text-white ring-brand-500' : 'ring-zinc-200 hover:bg-zinc-50 dark:ring-zinc-700 dark:hover:bg-zinc-800',
+                      active === p.id ? 'bg-brand-500 text-black ring-brand-500' : 'ring-zinc-200 hover:bg-zinc-50 dark:ring-zinc-700 dark:hover:bg-zinc-800',
                     )}
                   >
                     <Avatar name={p.name} id={p.id} size="sm" />

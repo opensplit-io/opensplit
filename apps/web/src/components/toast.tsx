@@ -53,12 +53,12 @@ function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
         toast.tone === 'error' ? 'bg-red-600 text-white' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
       )}
     >
-      {toast.tone === 'error' ? <CircleAlert className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0 text-brand-200 dark:text-brand-600" />}
+      {toast.tone === 'error' ? <CircleAlert className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0 text-brand-300 dark:text-brand-800" />}
       <span className="flex-1">{toast.text}</span>
       {toast.action && (
         <button
           type="button"
-          className="font-semibold text-brand-200 hover:underline dark:text-brand-600"
+          className="font-semibold text-brand-200 hover:underline dark:text-brand-700"
           onClick={() => {
             void toast.action!.run();
             onDone();

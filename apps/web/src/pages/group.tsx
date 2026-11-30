@@ -43,7 +43,7 @@ export function GroupPage() {
     return (
       <div className="py-10 text-center">
         <ErrorNote>{group.error instanceof ApiError && group.error.status === 404 ? t('group.gone', 'This group does not exist, or you are no longer in it.') : messageFor(group.error)}</ErrorNote>
-        <Link to="/groups" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to="/groups" className="mt-4 inline-block text-sm text-brand-700 dark:text-brand-300 hover:underline">
           {t('group.back', 'Back to groups')}
         </Link>
       </div>
@@ -63,7 +63,7 @@ export function GroupPage() {
         }
         title={
           <span className="flex items-center gap-2">
-            <span className="text-brand-600 dark:text-brand-200">{GROUP_ICONS[g.type]}</span>
+            <span className="text-brand-700 dark:text-brand-200">{GROUP_ICONS[g.type]}</span>
             {g.name}
           </span>
         }
@@ -110,7 +110,7 @@ export function GroupPage() {
               params={{ receiptId: receipt.id }}
               className="flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5 text-sm ring-1 ring-brand-500/20 hover:bg-brand-100 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
             >
-              <ReceiptText className="size-5 text-brand-600 dark:text-brand-200" />
+              <ReceiptText className="size-5 text-brand-700 dark:text-brand-200" />
               <span className="flex-1">
                 <span className="font-medium">{receipt.merchant ?? t('receipt.title', 'Split a receipt')}</span>
                 <span className="text-zinc-500">
@@ -206,7 +206,7 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <a
           href={`/api/groups/${group.id}/export.csv`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-200"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-200"
           download
         >
           <Download className="size-4" />
@@ -215,7 +215,7 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
         <button
           type="button"
           onClick={() => setImporting(true)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-200"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-200"
         >
           <FileUp className="size-4" />
           {t('group.importStatement', 'Add from a card statement')}

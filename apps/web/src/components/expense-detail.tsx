@@ -166,7 +166,7 @@ export function ExpenseDetail({ id, onClose, onEdit }: { id: string; onClose: ()
                 when: relativeTime(expense.updatedAt),
               })}`}
             {expense.version > 1 && (
-              <button type="button" className="ml-2 inline-flex items-center gap-1 text-brand-600 hover:underline dark:text-brand-200" onClick={() => setShowHistory((v) => !v)}>
+              <button type="button" className="ml-2 inline-flex items-center gap-1 text-brand-700 hover:underline dark:text-brand-200" onClick={() => setShowHistory((v) => !v)}>
                 <History className="size-3.5" />
                 {showHistory ? t('expense.hideHistory', 'Hide history') : t('expense.showHistory', 'Edit history')}
               </button>

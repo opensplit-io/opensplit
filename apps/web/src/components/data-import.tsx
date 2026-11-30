@@ -388,7 +388,7 @@ export function StatementImportDialog({ group, meId, onClose }: { group: Group; 
             </div>
             <div className="flex items-center justify-between text-xs text-zinc-500">
               <span>{t('data.purchasesFound', '{{n}} purchases', { n: purchases.length })}</span>
-              <button type="button" className="text-brand-600 hover:underline" onClick={() => setChosen(chosen.size === purchases.length ? new Set() : new Set(purchases.map((l) => l.id)))}>
+              <button type="button" className="text-brand-700 dark:text-brand-300 hover:underline" onClick={() => setChosen(chosen.size === purchases.length ? new Set() : new Set(purchases.map((l) => l.id)))}>
                 {chosen.size === purchases.length ? t('data.none', 'Select none') : t('data.all', 'Select all')}
               </button>
             </div>

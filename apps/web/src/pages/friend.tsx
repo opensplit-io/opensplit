@@ -30,7 +30,7 @@ export function FriendPage() {
     return (
       <div className="py-10 text-center">
         <ErrorNote>{messageFor(query.error)}</ErrorNote>
-        <Link to="/friends" className="mt-4 inline-block text-sm text-brand-600 hover:underline">
+        <Link to="/friends" className="mt-4 inline-block text-sm text-brand-700 dark:text-brand-300 hover:underline">
           {t('friend.back', 'Back to friends')}
         </Link>
       </div>
@@ -139,7 +139,7 @@ export function FriendPage() {
       <ExpenseList expenses={expenses} people={people} groupNames={groupNames} emptyTitle={t('friend.noExpenses', 'Nothing shared with {{name}} yet', { name: friend.name.split(' ')[0] })} />
 
       <div className="mt-8 flex flex-wrap gap-4 text-sm">
-        <a href={`/api/friends/${friend.id}/export.csv`} download className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-200">
+        <a href={`/api/friends/${friend.id}/export.csv`} download className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline dark:text-brand-200">
           <Download className="size-4" />
           {t('group.export', 'Export as spreadsheet (CSV)')}
         </a>

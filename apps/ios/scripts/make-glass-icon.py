@@ -4,6 +4,7 @@
     python3 scripts/make-glass-icon.py            (run from apps/ios)
     python3 scripts/make-glass-icon.py --preview  (also renders PNGs to $TMPDIR/opensplit-icon)
     python3 scripts/make-glass-icon.py --mark     (also writes the in-app BrandMark image)
+    python3 scripts/make-glass-icon.py --web      (also writes the web favicon and icons)
 
 The mark is a stylized banana on pure black, in the manner of the Robinhood
 feather: one clean silhouette, one gradient, and hollow lines that cut it into
@@ -46,7 +47,6 @@ YELLOW_MID = "#ffd52e"
 YELLOW_DEEP = "#f0a800"
 STEM_LIGHT = "#a08a2a"
 STEM_DARK = "#5a4a14"
-RIM_EDGE = "#9a760e"
 
 Point = tuple[float, float]
 
@@ -219,21 +219,56 @@ BODY_FILL = gradient("g", at(_mid, -1.6), at(_mid, 1.2),
 ENDS_FILL = gradient("s", at(1.0, -1.5), at(0.0, 1.5), [(0, STEM_LIGHT), (1, STEM_DARK)])
 
 
-def rim_svg(edge: str = RIM_EDGE, depth: float = 120, steps: int = 36, corner: float = 232) -> str:
-    """The tile: a yellow glow along the icon's edge, fading to black inside.
+GLOW = "#ffc21a"        # the colour the tile glows
 
-    Nested rounded rectangles of translucent black over the edge colour, so the
-    glow follows the rounded edge evenly (diode's rim, in yellow).
+
+def rim_svg(color: str = GLOW, corner: float = 232) -> str:
+    """The tile: black, lit from below in banana yellow (Bridge's and Robinhood's look).
+
+    A medium light along the bottom quarter, brighter in the two bottom
+    corners, rising a little way up the sides, and only a faint touch at the
+    top corners. Nested rounded rectangles of translucent black then pull the
+    light back to the rounded edge, because Icon Composer takes no SVG
+    filters or masks. Port of glowBody() in bridge's
+    packages/shared/src/logo/logoArt.ts.
     """
-    alpha = 1 - 0.015 ** (1 / steps)
-    rects = []
+    S = CANVAS
+
+    def stop(offset: float, opacity: float) -> str:
+        return f'<stop offset="{offset}" stop-color="{color}" stop-opacity="{opacity:.3f}"/>'
+
+    def radial(gid: str, cx: float, cy: float, r: float, o: float) -> str:
+        return (f'<radialGradient id="{gid}" cx="{cx}" cy="{cy}" r="{r}" gradientUnits="userSpaceOnUse">'
+                + stop(0, o) + stop(0.5, o * 0.35) + stop(1, 0) + '</radialGradient>')
+
+    def oval(gid: str, cx: float, w: float, h: float, o: float) -> str:
+        # A tall, narrow oval centred on a bottom corner: the light rising up a side.
+        return (f'<radialGradient id="{gid}" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" '
+                f'gradientTransform="matrix({w:.2f} 0 0 {h:.2f} {cx} {S})">'
+                + stop(0, o) + stop(0.45, o * 0.45) + stop(1, 0) + '</radialGradient>')
+
+    bottom = 0.26           # the medium light along the bottom edge
+    rise = S * 0.30         # it fades out about a quarter of the way up
+    defs = (f'<linearGradient id="bot" x1="0" y1="{S}" x2="0" y2="{S - rise:.1f}" gradientUnits="userSpaceOnUse">'
+            + stop(0, bottom) + stop(0.45, bottom * 0.4) + stop(1, 0) + '</linearGradient>'
+            + oval("sl", 0, S * 0.30, S * 0.62, 0.36)
+            + oval("sr", S, S * 0.30, S * 0.62, 0.36)
+            + radial("cbl", 0, S, 600, 0.95)
+            + radial("cbr", S, S, 600, 0.95)
+            + radial("tl", 0, 0, 420, 0.07)
+            + radial("tr", S, 0, 420, 0.07))
+    fills = "".join(f'<rect width="{S}" height="{S}" fill="url(#{g})"/>'
+                    for g in ("bot", "sl", "sr", "cbl", "cbr", "tl", "tr"))
+    steps, depth = 36, 165
+    alpha = 1 - 0.17 ** (1 / steps)
+    band = []
     for i in range(steps):
-        inset = 3 + depth * (i / (steps - 1)) ** 1.5
-        size = CANVAS - 2 * inset
+        inset = 2 + depth * (i / (steps - 1)) ** 1.6
+        size = S - 2 * inset
         r = max(0.0, corner - inset * 0.9)
-        rects.append(f'<rect x="{inset:.1f}" y="{inset:.1f}" width="{size:.1f}" height="{size:.1f}" '
-                     f'rx="{r:.1f}" fill="#000000" fill-opacity="{alpha:.4f}"/>')
-    return svg(f'<rect width="{CANVAS}" height="{CANVAS}" fill="{edge}"/>{"".join(rects)}')
+        band.append(f'<rect x="{inset:.1f}" y="{inset:.1f}" width="{size:.1f}" height="{size:.1f}" '
+                    f'rx="{r:.1f}" fill="#000" fill-opacity="{alpha:.4f}"/>')
+    return svg(f'<rect width="{S}" height="{S}" fill="#000"/>{fills}{"".join(band)}', defs)
 
 
 LAYERS = {
@@ -312,6 +347,28 @@ def preview() -> None:
         print(f"rendered {out / (r + '.png')}")
 
 
+WEB = HERE.parent / "web" / "public"
+# The web's icons, rendered from this same document with the glass: the
+# favicon, the iOS home screen icon, the PWA icons and the landing page image.
+WEB_ICONS = [(64, "favicon-64.png"), (180, "apple-touch-icon.png"), (192, "icon-192.png"), (512, "icon-512.webp")]
+
+
+def web() -> None:
+    """The glass render as PNG, or WebP for the large one (a 512 PNG of the glass is ~800 KB).
+
+    WebP needs cwebp (brew install webp).
+    """
+    for size, name in WEB_ICONS:
+        dest = WEB / name
+        if name.endswith(".webp"):
+            tmp = pathlib.Path(os.environ.get("TMPDIR", "/tmp")) / f"opensplit-{size}.png"
+            render("Default", tmp, size)
+            subprocess.run(["cwebp", "-quiet", "-q", "88", "-alpha_q", "100", str(tmp), "-o", str(dest)], check=True)
+        else:
+            render("Default", dest, size)
+        print(f"wrote apps/web/public/{name}")
+
+
 def mark() -> None:
     """The icon as a flat image, for the sign-in screen."""
     MARK_SET.mkdir(parents=True, exist_ok=True)
@@ -330,3 +387,5 @@ if __name__ == "__main__":
         preview()
     if "--mark" in sys.argv:
         mark()
+    if "--web" in sys.argv:
+        web()

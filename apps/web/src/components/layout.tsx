@@ -177,9 +177,9 @@ function Sidebar({ pathname }: { pathname: string }) {
   const nav = useNav();
   const { addExpense, openCommand, me } = useApp();
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-zinc-200 bg-white px-3 py-5 md:flex dark:border-zinc-800 dark:bg-zinc-900">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-zinc-200 bg-white px-3 py-5 md:flex dark:border-white/10 dark:bg-zinc-950">
       <Link to="/" className="mb-6 flex items-center gap-2 px-3">
-        <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
+        <img src="/favicon-64.png" alt="" width={32} height={32} className="size-8" />
         <span className="text-lg font-bold tracking-tight">{brand.name}</span>
       </Link>
       <Button variant="primary" className="mx-1 mb-2" icon={<Plus className="size-4" />} onClick={() => addExpense({ groupId: groupFromPath(pathname) ?? null, friendId: friendFromPath(pathname) })}>
@@ -235,7 +235,7 @@ function TabBar({ pathname, onAdd }: { pathname: string; onAdd: () => void }) {
             type="button"
             onClick={onAdd}
             aria-label={t('expense.add', 'Add expense')}
-            className="-mt-5 mb-1.5 flex size-14 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/30 active:scale-95"
+            className="-mt-5 mb-1.5 flex size-14 items-center justify-center rounded-full bg-brand-500 text-black shadow-lg shadow-brand-500/30 active:scale-95"
           >
             <Plus className="size-7" />
           </button>
@@ -252,7 +252,7 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <Link
       to={item.to}
-      className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', active ? 'text-brand-600 dark:text-brand-200' : 'text-zinc-500')}
+      className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', active ? 'text-brand-700 dark:text-brand-200' : 'text-zinc-500')}
     >
       <span className="relative">
         {item.icon}

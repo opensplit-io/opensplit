@@ -15,7 +15,7 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   return (
     <div className="min-h-dvh bg-white px-4 py-10 dark:bg-zinc-950">
       <article className="mx-auto max-w-2xl space-y-5 text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-zinc-900 dark:[&_h2]:text-zinc-100 [&_li]:ml-5 [&_li]:list-disc">
-        <Link to="/" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-200">
+        <Link to="/" className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-200">
           ← {brand.name}
         </Link>
         <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">{title}</h1>

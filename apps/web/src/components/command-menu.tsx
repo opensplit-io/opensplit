@@ -40,7 +40,7 @@ export function CommandMenu({ onClose }: { onClose: () => void }) {
     if (parsed?.amount) {
       out.push({
         key: 'quick',
-        icon: <Plus className="size-4 text-brand-600" />,
+        icon: <Plus className="size-4 text-brand-700 dark:text-brand-300" />,
         label: (
           <span>
             {t('command.add', 'Add')} <b>{parsed.description || t('command.expense', 'expense')}</b> · {parsed.amount}
@@ -51,7 +51,7 @@ export function CommandMenu({ onClose }: { onClose: () => void }) {
         run: () => addExpense({ text }),
       });
     } else {
-      out.push({ key: 'new', icon: <Plus className="size-4 text-brand-600" />, label: t('command.newExpense', 'Add an expense'), hint: 'N', run: () => addExpense({ text }) });
+      out.push({ key: 'new', icon: <Plus className="size-4 text-brand-700 dark:text-brand-300" />, label: t('command.newExpense', 'Add an expense'), hint: 'N', run: () => addExpense({ text }) });
     }
     if (q) {
       for (const g of groups.filter((g) => g.name.toLowerCase().includes(q)).slice(0, 5)) {

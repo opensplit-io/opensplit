@@ -2,9 +2,12 @@ export type Theme = 'light' | 'dark' | 'system';
 
 const KEY = 'os-theme';
 
+/** Dark by default: banana yellow on black, like the app icon. Light and System stay available. */
+export const DEFAULT_THEME: Theme = 'dark';
+
 export function getTheme(): Theme {
   const value = localStorage.getItem(KEY);
-  return value === 'light' || value === 'dark' ? value : 'system';
+  return value === 'light' || value === 'dark' || value === 'system' ? value : DEFAULT_THEME;
 }
 
 export function applyTheme(theme: Theme): void {
@@ -13,8 +16,7 @@ export function applyTheme(theme: Theme): void {
 }
 
 export function setTheme(theme: Theme): void {
-  if (theme === 'system') localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, theme);
+  localStorage.setItem(KEY, theme);
   applyTheme(theme);
 }
 

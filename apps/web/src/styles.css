@@ -2,16 +2,32 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Banana on black, matching the app icon (apps/ios/scripts/make-glass-icon.py).
+ * 500 is the banana yellow: fill colour, with black text on it (white on yellow
+ * is unreadable). 700 and darker are amber for text on white; 200 is the pale
+ * yellow for text on black.
+ */
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-200: #a7f3d0;
-  --color-brand-500: #0e9f6e;
-  --color-brand-600: #057a55;
-  --color-brand-700: #046c4e;
-  --color-owed: #0e9f6e;
-  --color-owe: #e3591e;
+  --color-brand-50: #fffbea;
+  --color-brand-100: #fff3c4;
+  --color-brand-200: #ffe680;
+  --color-brand-300: #ffdc4d;
+  --color-brand-400: #ffe14d;
+  --color-brand-500: #ffd52e;
+  --color-brand-600: #f5b300;
+  --color-brand-700: #8a6100;
+  --color-brand-800: #6b4a00;
+  --color-brand-900: #3d2a00;
+  --color-owed: #0e8a4f;
+  --color-owe: #d9480f;
+}
+
+/* On black, the owed and owe colours need to be brighter (as in the iOS app). */
+.dark {
+  --color-owed: #6bdb78;
+  --color-owe: #ff7a59;
 }
 
 @layer base {
@@ -19,7 +35,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+    @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-black dark:text-zinc-100;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
@@ -33,4 +49,22 @@
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The icon's light, behind the sign-in and invite pages: black, lit from below
+ * in banana yellow, brighter in the two bottom corners (as the app icon's tile).
+ */
+@utility banana-glow {
+  background-color: #000;
+  background-image:
+    radial-gradient(60% 45% at 0% 100%, rgb(255 194 26 / 0.34), rgb(255 194 26 / 0.1) 50%, transparent 100%),
+    radial-gradient(60% 45% at 100% 100%, rgb(255 194 26 / 0.34), rgb(255 194 26 / 0.1) 50%, transparent 100%),
+    linear-gradient(to top, rgb(255 194 26 / 0.16), rgb(255 194 26 / 0.05) 14%, transparent 28%);
+  background-attachment: fixed;
+}
+
+/* The glass icon's own soft yellow glow, around the rendered icon image. */
+@utility icon-glow {
+  filter: drop-shadow(0 6px 22px rgb(255 200 40 / 0.35));
 }

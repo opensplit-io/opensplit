@@ -92,7 +92,7 @@ function ProSection() {
       ) : data?.pro ? (
         <div className="space-y-3 text-sm">
           <p className="flex items-center gap-2 font-medium">
-            <Sparkles className="size-5 text-brand-600" />
+            <Sparkles className="size-5 text-brand-700 dark:text-brand-300" />
             {current?.status === 'grace'
               ? t('settings.proGrace', 'You have Pro, but the last payment did not go through. Update your payment details to keep it.')
               : t('settings.proActive', 'You have Pro from {{store}}.', { store: STORE_NAMES[current?.source ?? 'manual'] })}
@@ -478,7 +478,7 @@ function AiSettings() {
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">
-            <Sparkles className="size-5 text-brand-600" />
+            <Sparkles className="size-5 text-brand-700 dark:text-brand-300" />
             <span className="flex-1">
               {data?.pro
                 ? t('settings.proOn', 'You have Pro: {{used}} of {{quota}} scans used this month.', { used: data.used, quota: data.quota })

@@ -287,7 +287,7 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
           </div>
 
           {!showMore ? (
-            <button type="button" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:underline dark:text-brand-200" onClick={() => setShowMore(true)}>
+            <button type="button" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline dark:text-brand-200" onClick={() => setShowMore(true)}>
               <ChevronDown className="size-4" />
               {t('expense.more', 'Notes and repeat')}
             </button>
@@ -432,7 +432,7 @@ function PeoplePicker({
             <button type="button" onClick={() => toggle(p.id)} className="flex w-full items-center gap-3 py-2.5 text-left">
               <Avatar name={p.name} id={p.id} />
               <span className="flex-1">{p.name}</span>
-              <span className={cx('flex size-6 items-center justify-center rounded-full ring-1', chosen.has(p.id) ? 'bg-brand-500 text-white ring-brand-500' : 'ring-zinc-300 dark:ring-zinc-600')}>
+              <span className={cx('flex size-6 items-center justify-center rounded-full ring-1', chosen.has(p.id) ? 'bg-brand-500 text-black ring-brand-500' : 'ring-zinc-300 dark:ring-zinc-600')}>
                 {chosen.has(p.id) && <Check className="size-4" />}
               </span>
             </button>
@@ -642,7 +642,7 @@ function ItemsEditor({ form, setForm, people, meId }: EditorProps) {
                   onClick={() => toggleClaim(item, p)}
                   className={cx(
                     'rounded-full px-2.5 py-1 text-xs font-medium ring-1',
-                    on ? 'bg-brand-500 text-white ring-brand-500' : 'text-zinc-600 ring-zinc-200 hover:bg-zinc-50 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800',
+                    on ? 'bg-brand-500 text-black ring-brand-500' : 'text-zinc-600 ring-zinc-200 hover:bg-zinc-50 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800',
                   )}
                 >
                   {name(p)}

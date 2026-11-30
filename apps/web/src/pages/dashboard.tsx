@@ -57,11 +57,11 @@ export function DashboardPage() {
               ? t('dashboard.settledBody', 'Nobody owes anybody. Add an expense when you next split something.')
               : t('dashboard.welcome', 'Start a group for a trip or your home, or add a friend, then add an expense.')}
             <div className="mt-4 flex justify-center gap-2">
-              <Link to="/groups" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-200">
+              <Link to="/groups" className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-200">
                 {t('dashboard.goGroups', 'Groups')}
               </Link>
               <span className="text-zinc-300">·</span>
-              <Link to="/friends" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-200">
+              <Link to="/friends" className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-200">
                 {t('dashboard.goFriends', 'Friends')}
               </Link>
             </div>

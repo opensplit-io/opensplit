@@ -39,15 +39,16 @@ export function InvitePage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-brand-50 to-white px-4 dark:from-zinc-900 dark:to-zinc-950">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-800">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-white px-4 dark:banana-glow">
+      <img src="/icon-192.png" alt="" width={72} height={72} className="icon-glow mb-6 size-18" />
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900/70 dark:ring-white/10 dark:backdrop-blur-xl">
         {preview.isPending ? (
           <PageLoading />
         ) : !preview.data ? (
           <>
             <h1 className="text-lg font-semibold">{t('invite.invalid', 'This invite link does not work')}</h1>
             <p className="mt-2 text-sm text-zinc-500">{t('invite.invalidBody', 'It may have expired, or someone made a new link. Ask for a new one.')}</p>
-            <Link to="/" className="mt-4 inline-block text-sm font-medium text-brand-600 hover:underline">
+            <Link to="/" className="mt-4 inline-block text-sm font-medium text-brand-700 dark:text-brand-300 hover:underline">
               {t('invite.home', 'Go to OpenSplit')}
             </Link>
           </>
@@ -66,7 +67,7 @@ export function InvitePage() {
                   {t('invite.join', 'Join the group')}
                 </Button>
               ) : me.error instanceof ApiError && me.error.status === 401 ? (
-                <Link to="/signin" search={{ next: `/invite/${token}` }} className="flex h-12 w-full items-center justify-center rounded-xl bg-brand-500 font-medium text-white hover:bg-brand-600">
+                <Link to="/signin" search={{ next: `/invite/${token}` }} className="flex h-12 w-full items-center justify-center rounded-xl bg-brand-500 font-semibold text-black hover:bg-brand-400">
                   {t('invite.signIn', 'Sign in to join')}
                 </Link>
               ) : (

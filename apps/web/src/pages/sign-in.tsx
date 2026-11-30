@@ -47,15 +47,16 @@ export function SignInPage() {
   const oauthHref = (provider: 'google' | 'apple') => `/api/auth/${provider}/start?redirect=${encodeURIComponent(next)}`;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-white px-4 py-10 dark:from-zinc-900 dark:to-zinc-950">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-white px-4 py-10 dark:banana-glow">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
-          <img src="/icon.svg" alt="" className="mb-4 size-14 rounded-2xl shadow-sm" />
-          <h1 className="text-2xl font-bold tracking-tight">{brand.name}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{t('signin.tagline', brand.tagline)}</p>
+          {/* The glass app icon, rendered from the iOS icon document (make-glass-icon.py --web). */}
+          <img src="/icon-512.webp" alt="" width={128} height={128} className="icon-glow mb-5 size-32" />
+          <h1 className="text-3xl font-bold tracking-tight">{brand.name}</h1>
+          <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">{t('signin.tagline', brand.tagline)}</p>
         </div>
 
-        <div className="space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-800">
+        <div className="space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900/70 dark:ring-white/10 dark:backdrop-blur-xl">
           {step.kind === 'start' && (
             <>
               {providers?.apple && (
