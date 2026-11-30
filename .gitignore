@@ -45,3 +45,9 @@ apps/android/local.properties
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local iOS signing profiles (downloaded from the Apple Developer portal)
+apps/ios/.signing/
+
+# Secrets, including the Bridge API key
+apps/ios/.signing/widget.mobileprovision.b64
