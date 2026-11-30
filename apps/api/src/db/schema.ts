@@ -460,6 +460,15 @@ export const receipts = sqliteTable(
     parsed: text('parsed'),
     currency: text('currency'),
     total: integer('total'),
+    /** Who can claim items: user ids, JSON array. */
+    people: text('people').notNull().default('[]'),
+    /** Tax, tip, service and discount rows (core Extra[]), JSON array. */
+    extras: text('extras').notNull().default('[]'),
+    merchant: text('merchant'),
+    /** The day on the receipt ("YYYY-MM-DD"), when known. */
+    receiptDate: text('receipt_date'),
+    /** True when the items, extras and total add up. */
+    reconciled: integer('reconciled', { mode: 'boolean' }),
     /** Hash of the share-link token for claiming without an account. */
     shareTokenHash: text('share_token_hash').unique(),
     version: integer('version').notNull().default(1),
@@ -560,6 +569,8 @@ export const userAiKeys = sqliteTable(
     iv: blob('iv', { mode: 'buffer' }).notNull(),
     /** Last four characters, to show "sk-...abcd" in settings. */
     hint: text('hint').notNull(),
+    /** The model to use with this key; null means the provider default. */
+    model: text('model'),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.provider] })],

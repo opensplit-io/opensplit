@@ -44,6 +44,28 @@ dev.get('/outbox', (c) => {
   return c.json({ messages });
 });
 
+/**
+ * Turn Pro on or off for the signed-in user (local dev only), to try receipt
+ * scanning before billing exists. Billing (M6) writes the same table.
+ */
+dev.post('/pro', async (c) => {
+  const body = await jsonBody(c, z.object({ on: z.boolean() }));
+  const userId = c.var.userId;
+  if (!userId) throw new HTTPException(401, { message: 'unauthorized' });
+  const db = c.var.db;
+  const externalId = `dev:${userId}`;
+  const now = Date.now();
+  await db
+    .insert(schema.entitlements)
+    .values({ id: newId(), userId, source: 'manual', externalId, status: body.on ? 'active' : 'revoked', createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: [schema.entitlements.source, schema.entitlements.externalId],
+      set: { status: body.on ? 'active' : 'revoked', updatedAt: now },
+    })
+    .run();
+  return c.json({ pro: body.on });
+});
+
 /** Sign in as a demo person (created on first use). */
 dev.post('/signin', async (c) => {
   const body = await jsonBody(c, z.object({ name: z.string().min(1).max(80) }));

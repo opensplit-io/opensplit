@@ -20,6 +20,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Receipt photos. Locally this is a simulated bucket in .wrangler/state.
+  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts" }],
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
   },

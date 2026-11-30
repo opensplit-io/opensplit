@@ -107,11 +107,24 @@ expenses.get('/', async (c) => {
 
 expenses.post('/', async (c) => {
   const body = await jsonBody(c, createExpenseSchema);
+  const { id, created } = await createExpense(c, body);
+  return respond(c, id, created ? 201 : 200);
+});
+
+/**
+ * Create an expense (also used by "save a receipt"). Returns the id and
+ * whether it is new; a retry of an offline write returns the saved one.
+ */
+export async function createExpense(
+  c: Ctx,
+  body: z.infer<typeof createExpenseSchema>,
+  extra: { receiptKey?: string | null } = {},
+): Promise<{ id: string; created: boolean }> {
   const me = currentUserId(c);
   const db = c.var.db;
 
   const retry = await existingForRetry(c, body.id);
-  if (retry) return respond(c, retry.id);
+  if (retry) return { id: retry.id, created: false };
 
   const groupId = body.groupId ?? null;
   if (groupId) await requireGroupMember(db, groupId, me);
@@ -135,6 +148,7 @@ expenses.post('/', async (c) => {
     splitKind: input.split.kind,
     input: JSON.stringify(input),
     repeat: body.repeat ?? 'once',
+    receiptKey: extra.receiptKey ?? null,
     createdBy: me,
     createdAt: now,
     updatedAt: now,
@@ -154,8 +168,8 @@ expenses.post('/', async (c) => {
     }),
   ]);
   if (created) notify(c, who.users);
-  return respond(c, id, created ? 201 : 200);
-});
+  return { id, created };
+}
 
 expenses.get('/:id', async (c) => {
   const me = currentUserId(c);
