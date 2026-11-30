@@ -12,57 +12,11 @@
   ],
   "groups": [
     {
-      "name": "Lines",
-      "layers": [
-        {
-          "name": "Lines",
-          "image-name": "lines.svg",
-          "glass": true,
-          "opacity": 0.55
-        }
-      ],
-      "lighting": "individual",
-      "specular": true,
-      "shadow": {
-        "kind": "none",
-        "opacity": 0
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.4
-      }
-    },
-    {
-      "name": "Stem",
-      "layers": [
-        {
-          "name": "Stem",
-          "image-name": "stem.svg",
-          "glass": true
-        }
-      ],
-      "lighting": "individual",
-      "specular": true,
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.15
-      }
-    },
-    {
       "name": "Banana",
       "layers": [
         {
-          "name": "Left",
-          "image-name": "left.svg",
-          "glass": true
-        },
-        {
-          "name": "Right",
-          "image-name": "right.svg",
+          "name": "Body",
+          "image-name": "body.svg",
           "glass": true
         }
       ],
@@ -75,6 +29,26 @@
       "translucency": {
         "enabled": true,
         "value": 0.2
+      }
+    },
+    {
+      "name": "Ends",
+      "layers": [
+        {
+          "name": "Ends",
+          "image-name": "ends.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
       }
     },
     {

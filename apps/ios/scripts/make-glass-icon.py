@@ -5,20 +5,25 @@
     python3 scripts/make-glass-icon.py --preview  (also renders PNGs to $TMPDIR/opensplit-icon)
     python3 scripts/make-glass-icon.py --mark     (also writes the in-app BrandMark image)
 
-The mark is a stylized banana, cut in two by a slanted gap (the "split"), on
-pure black. It is drawn as separate layers so Liquid Glass lights each one:
+The mark is a stylized banana on pure black, in the manner of the Robinhood
+feather: one clean silhouette, one gradient, and hollow lines that cut it into
+facets. The stem and the tip are cut off by the same hollow line, so the fruit
+reads as "split". Layers, so Liquid Glass lights each one separately:
 
-  1. lines.svg   a thin ridge along each half, like the lines on a feather
-  2. stem.svg    the stem and the dark tip
-  3. left.svg / right.svg   the two halves, banana-yellow gradient glass
-  4. rim.svg     the black tile with a yellow glow along its rounded edge
+  1. body.svg   the fruit: yellow gradient, with tapered hollow ridge lines
+  2. ends.svg   the stem and the tip, cut off by a thin gap
+  3. rim.svg    the black tile with a yellow glow along its rounded edge
+
+The shape is a curved spine with a half-width at every point along it (like
+a brush stroke), so both edges stay smooth and the proportions are easy to
+tune. Proportions come from simple banana outlines: about 4.2 times as long
+as it is wide, widest a little past the middle, a blunt rounded tip, a narrow
+neck, and a short stem that bends less than the fruit.
 
 The approach (and the rim) follows diode's apple/scripts/make-glass-icon.py.
 iOS renders the glass itself from this file: the moving specular edge, the
-frosted depth, and the Dark, Clear and Tinted Home Screen styles. Older iOS
-versions get flat images that Xcode makes from the same file at build time.
-
-Every shape is plain filled polygons (no strokes, clips or filters), because
+frosted depth, and the Dark, Clear and Tinted Home Screen styles.
+Every shape is plain filled paths (no strokes, clips or filters), because
 Icon Composer only takes simple SVG.
 """
 import json
@@ -36,128 +41,123 @@ ICTOOL = ("/Applications/Xcode.app/Contents/Applications/Icon Composer.app"
           "/Contents/Executables/ictool")
 
 CANVAS = 1024
-YELLOW_LIGHT = "#ffe45c"
-YELLOW_DEEP = "#f5b300"
-RIDGE = "#b98300"
-STEM_LIGHT = "#8c7a25"
-STEM_DARK = "#4a3f12"
-TIP = "#3a2c10"
+YELLOW_LIGHT = "#fff27a"
+YELLOW_MID = "#ffd52e"
+YELLOW_DEEP = "#f0a800"
+STEM_LIGHT = "#a08a2a"
+STEM_DARK = "#5a4a14"
 RIM_EDGE = "#9a760e"
 
 Point = tuple[float, float]
 
+# ------------------------------------------------------------------ the banana, in length units (spine = 1)
 
-# ------------------------------------------------------------------ geometry
+N = 600                 # samples along the spine
+BODY_TURN = 96          # degrees the fruit bends from tip to neck
+STEM_TURN = 8           # the stem bends much less
+NECK = 0.83             # where the fruit ends and the stem begins (fraction of the spine)
+WIDTH = 0.122           # half-width at the widest point
+WIDEST = 0.56           # where along the fruit it is widest
+STEM_W = 0.034          # half-width of the stem and of the blunt tip
+GAP = 0.016             # width of every hollow line
+TIP_CUT = 0.045         # where the dark tip is cut off
+ROTATE = -14            # turn of the whole mark: the tip bottom left, the stem at the top
+SIZE = 640              # the mark's longer side on the 1024 canvas
 
-def cubic(p0: Point, c1: Point, c2: Point, p3: Point, n: int) -> list[Point]:
-    out = []
-    for i in range(n):
-        t = i / n
-        u = 1 - t
-        out.append((u**3 * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t**3 * p3[0],
-                    u**3 * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t**3 * p3[1]))
-    return out
-
-
-# The banana lying like a smile (y down), drawn on the 1024 grid, then turned
-# and fitted below. Outer = the long bottom edge, inner = the short top edge.
-OUTER = (cubic((210, 410), (250, 650), (400, 770), (540, 770), 120)
-         + cubic((540, 770), (700, 770), (820, 640), (836, 390), 120))
-INNER = (cubic((808, 368), (780, 548), (672, 580), (540, 580), 120)
-         + cubic((540, 580), (412, 580), (300, 520), (238, 392), 120))
-LEFT_CAP = cubic((238, 392), (226, 380), (204, 392), (210, 410), 12)
-OUTLINE = OUTER + [(836, 390)] + INNER + LEFT_CAP
-
-# The cut: a slanted line through the middle; each half stops GAP/2 short of it.
-CUT_POINT = (548, 676)
-CUT_ANGLE = math.radians(14)
-CUT_NORMAL = (math.cos(CUT_ANGLE), math.sin(CUT_ANGLE))
-GAP = 30
+# Hollow ridge lines: (position across the fruit, -1 inner edge .. +1 outer back,
+# start and end along the spine, half-width).
+RIDGES = [
+    (0.30, 0.13, 0.76, GAP / 2),
+    (-0.28, 0.24, 0.66, GAP / 2),
+]
 
 
-def side(p: Point, offset: float) -> float:
-    return (p[0] - CUT_POINT[0]) * CUT_NORMAL[0] + (p[1] - CUT_POINT[1]) * CUT_NORMAL[1] - offset
+def half_width(t: float) -> float:
+    """Half-width along the spine; t < 0 and t > 1 are the round end caps."""
+    if t < 0:                                    # the tip: a round cap
+        return STEM_W * math.sqrt(max(0.0, 1 - (t / STEM_W) ** 2))
+    if t <= NECK:
+        u = t / NECK
+        b = 0.85                                 # how quickly it narrows into the neck
+        a = WIDEST / (1 - WIDEST) * b            # puts the widest point at WIDEST
+        peak = WIDEST ** a * (1 - WIDEST) ** b
+        bulge = (u ** a) * ((1 - u) ** b) / peak
+        return STEM_W + (WIDTH - STEM_W) * bulge
+    if t <= 1:                                   # the stem, slightly thinner at its end
+        v = (t - NECK) / (1 - NECK)
+        return STEM_W * (1 - 0.12 * v)
+    end = STEM_W * 0.88                          # the stem's end: a short round cap
+    d = (t - 1) / (end * 0.6)
+    return end * math.sqrt(max(0.0, 1 - d * d))
 
 
-def clip(poly: list[Point], keep_left: bool, gap: float) -> list[Point]:
-    """Sutherland-Hodgman against one half-plane (the cut crosses the banana once)."""
-    offset = -gap / 2 if keep_left else gap / 2
-    inside = (lambda p: side(p, offset) <= 0) if keep_left else (lambda p: side(p, offset) >= 0)
-    out: list[Point] = []
-    for i, cur in enumerate(poly):
-        prev = poly[i - 1]
-        a, b = side(prev, offset), side(cur, offset)
-        if inside(cur):
-            if not inside(prev):
-                t = a / (a - b)
-                out.append((prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])))
-            out.append(cur)
-        elif inside(prev):
-            t = a / (a - b)
-            out.append((prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])))
-    return out
+def heading_rate(t: float) -> float:
+    """How fast the spine turns (radians per length unit) at t."""
+    if t <= NECK:
+        return math.radians(BODY_TURN) / NECK
+    return math.radians(STEM_TURN) / (1 - NECK)
 
 
-def ribbon(points: list[Point], width: float) -> list[Point]:
-    """A thin filled band along a polyline, tapered to points at both ends."""
-    left, right = [], []
-    n = len(points)
-    for i, p in enumerate(points):
-        a = points[max(i - 1, 0)]
-        b = points[min(i + 1, n - 1)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        length = math.hypot(dx, dy) or 1
-        nx, ny = -dy / length, dx / length
-        w = width / 2 * math.sin(math.pi * i / (n - 1)) ** 0.6
-        left.append((p[0] + nx * w, p[1] + ny * w))
-        right.append((p[0] - nx * w, p[1] - ny * w))
-    return left + right[::-1]
+# The spine: integrate the heading from the tip. t runs a little past 0 and 1 for the caps.
+T0, T1 = -STEM_W, 1 + STEM_W * 0.88 * 0.6
+SPINE: list[tuple[float, Point, float]] = []     # (t, point, heading)
+_x = _y = 0.0
+_h = 0.0
+_dt = (T1 - T0) / N
+for _i in range(N + 1):
+    _t = T0 + _i * _dt
+    SPINE.append((_t, (_x, _y), _h))
+    _h -= heading_rate(min(max(_t, 0.0), 1.0)) * _dt     # turn counterclockwise (y down)
+    _x += math.cos(_h) * _dt
+    _y += math.sin(_h) * _dt
 
 
-def ellipse(c: Point, rx: float, ry: float, angle: float, n: int = 28) -> list[Point]:
-    ca, sa = math.cos(angle), math.sin(angle)
-    return [(c[0] + rx * math.cos(t) * ca - ry * math.sin(t) * sa,
-             c[1] + rx * math.cos(t) * sa + ry * math.sin(t) * ca)
-            for t in (2 * math.pi * i / n for i in range(n))]
+def at(t: float, s: float) -> Point:
+    """The point at spine position t, across-offset s (-1 inner .. +1 outer, of the half-width)."""
+    i = min(N, max(0, round((t - T0) / _dt)))
+    _, (x, y), h = SPINE[i]
+    nx, ny = math.sin(h), -math.cos(h)           # unit normal, pointing to the outer back
+    w = half_width(t) * s
+    return (x - nx * w, y - ny * w)
 
 
-# Halves.
-LEFT = clip(OUTLINE, True, GAP)
-RIGHT = clip(OUTLINE, False, GAP)
-
-# Ridge lines: a line a little above the middle of the banana, along its length.
-outer_lr = OUTER
-inner_lr = INNER[::-1]
-MID = [(o[0] * 0.42 + i[0] * 0.58, o[1] * 0.42 + i[1] * 0.58)
-       for o, i in zip(outer_lr[22:-22], inner_lr[22:-22])]
-LINE_GAP = GAP + 60
-mid_left = [p for p in MID if side(p, -LINE_GAP / 2) <= 0]
-mid_right = [p for p in MID if side(p, LINE_GAP / 2) >= 0]
-RIDGES = [ribbon(mid_left, 14), ribbon(mid_right, 14)]
-
-# Stem at the right end (leaning back over the fruit), and the dark tip at the left end.
-_d = (-0.05, -1.0)
-_p = (1.0, -0.05)
-_b = (822, 380)
+def samples(ta: float, tb: float, n: int) -> list[float]:
+    return [ta + (tb - ta) * i / n for i in range(n + 1)]
 
 
-def _at(along: float, across: float) -> Point:
-    return (_b[0] + _d[0] * along + _p[0] * across, _b[1] + _d[1] * along + _p[1] * across)
+def piece(ta: float, tb: float) -> list[Point]:
+    """The outline of the fruit between ta and tb: along the back, then the inner edge back."""
+    n = max(8, int((tb - ta) / _dt))
+    ts = samples(ta, tb, n)
+    return [at(t, 1) for t in ts] + [at(t, -1) for t in reversed(ts)]
 
 
-STEM = [_at(0, -20), _at(0, 20), _at(70, 15), _at(84, 11), _at(88, 0), _at(84, -11), _at(70, -15)]
-TIP_SHAPE = ellipse((216, 404), 18, 13, math.radians(-55))
+def slot(s0: float, ta: float, tb: float, half: float) -> list[Point]:
+    """A hollow line along the fruit, tapered to points at both ends, constant width in the middle."""
+    ts = samples(ta, tb, 160)
+    upper, lower = [], []
+    for t in ts:
+        k = (t - ta) / (tb - ta)
+        taper = min(1.0, math.sin(math.pi * k) * 2.2) ** 0.8
+        ds = half * taper / half_width(t)
+        upper.append(at(t, s0 + ds))
+        lower.append(at(t, s0 - ds))
+    return upper + list(reversed(lower))
 
-# Turn the whole mark so it lies on a diagonal, then fit it: sized by its
-# bounding box, centred on its area (a crescent's box is mostly empty).
-TURN = math.radians(-32)
-ALL = OUTLINE + STEM
-SIZE = 650
+
+g = GAP / 2
+TIP = piece(T0, TIP_CUT - g)
+BODY = piece(TIP_CUT + g, NECK - 0.015 - g)
+STEM = piece(NECK - 0.015 + g, T1)
+SLOTS = [slot(*r) for r in RIDGES]
+
+# ------------------------------------------------------------------ placing it on the canvas
+
+_rot = math.radians(ROTATE)
 
 
 def _turn(p: Point) -> Point:
-    x, y = p[0] - 512, p[1] - 512
-    return (x * math.cos(TURN) - y * math.sin(TURN), x * math.sin(TURN) + y * math.cos(TURN))
+    return (p[0] * math.cos(_rot) - p[1] * math.sin(_rot), p[0] * math.sin(_rot) + p[1] * math.cos(_rot))
 
 
 def _centroid(poly: list[Point]) -> Point:
@@ -171,22 +171,27 @@ def _centroid(poly: list[Point]) -> Point:
     return (cx / (3 * a), cy / (3 * a))
 
 
-_turned = [_turn(p) for p in ALL]
-_minx, _maxx = min(p[0] for p in _turned), max(p[0] for p in _turned)
-_miny, _maxy = min(p[1] for p in _turned), max(p[1] for p in _turned)
+_all = [_turn(p) for p in TIP + BODY + STEM]
+_minx, _maxx = min(p[0] for p in _all), max(p[0] for p in _all)
+_miny, _maxy = min(p[1] for p in _all), max(p[1] for p in _all)
 _scale = SIZE / max(_maxx - _minx, _maxy - _miny)
 _box = ((_minx + _maxx) / 2, (_miny + _maxy) / 2)
-_area = _centroid([_turn(p) for p in OUTLINE])
-# Halfway between the box centre and the area centre looks balanced.
-_cx, _cy = (_box[0] + _area[0]) / 2, (_box[1] + _area[1]) / 2
+_area = _centroid([_turn(p) for p in BODY])
+# Halfway between the box centre and the area centre: a crescent's box is mostly empty.
+_cx, _cy = (_box[0] * 0.55 + _area[0] * 0.45), (_box[1] * 0.55 + _area[1] * 0.45)
 
 
-def place(poly: list[Point]) -> str:
-    pts = []
-    for p in poly:
-        x, y = _turn(p)
-        pts.append(f"{512 + (x - _cx) * _scale:.1f},{512 + (y - _cy) * _scale:.1f}")
-    return "M" + " L".join(pts) + " Z"
+def canvas(p: Point) -> Point:
+    x, y = _turn(p)
+    return (512 + (x - _cx) * _scale, 512 + (y - _cy) * _scale)
+
+
+def path(*polys: list[Point]) -> str:
+    out = []
+    for poly in polys:
+        pts = [canvas(p) for p in poly]
+        out.append("M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + " Z")
+    return " ".join(out)
 
 
 # ------------------------------------------------------------------ layers
@@ -197,13 +202,20 @@ def svg(body: str, defs: str = "") -> str:
             f'{"<defs>" + defs + "</defs>" if defs else ""}{body}</svg>\n')
 
 
-# One gradient over the whole canvas, so the two halves read as one banana.
-YELLOW = ('<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="250" y1="230" x2="780" y2="800">'
-          f'<stop offset="0" stop-color="{YELLOW_LIGHT}"/><stop offset="1" stop-color="{YELLOW_DEEP}"/>'
-          '</linearGradient>')
-STEM_FILL = ('<linearGradient id="s" gradientUnits="userSpaceOnUse" x1="700" y1="150" x2="820" y2="330">'
-             f'<stop offset="0" stop-color="{STEM_LIGHT}"/><stop offset="1" stop-color="{STEM_DARK}"/>'
-             '</linearGradient>')
+def gradient(gid: str, a: Point, b: Point, stops: list[tuple[float, str]]) -> str:
+    (x1, y1), (x2, y2) = canvas(a), canvas(b)
+    return (f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" '
+            f'x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}">'
+            + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
+            + '</linearGradient>')
+
+
+# The fruit's gradient runs from its inner edge (light) across to its back (deep),
+# at the widest point, so it reads as a rounded form.
+_mid = WIDEST * NECK
+BODY_FILL = gradient("g", at(_mid, -1.6), at(_mid, 1.2),
+                     [(0, YELLOW_LIGHT), (0.45, YELLOW_MID), (1, YELLOW_DEEP)])
+ENDS_FILL = gradient("s", at(1.0, -1.5), at(0.0, 1.5), [(0, STEM_LIGHT), (1, STEM_DARK)])
 
 
 def rim_svg(edge: str = RIM_EDGE, depth: float = 120, steps: int = 36, corner: float = 232) -> str:
@@ -224,11 +236,9 @@ def rim_svg(edge: str = RIM_EDGE, depth: float = 120, steps: int = 36, corner: f
 
 
 LAYERS = {
-    "left.svg": svg(f'<path fill="url(#g)" d="{place(LEFT)}"/>', YELLOW),
-    "right.svg": svg(f'<path fill="url(#g)" d="{place(RIGHT)}"/>', YELLOW),
-    "lines.svg": svg("".join(f'<path fill="{RIDGE}" d="{place(r)}"/>' for r in RIDGES)),
-    "stem.svg": svg(f'<path fill="url(#s)" d="{place(STEM)}"/><path fill="{TIP}" d="{place(TIP_SHAPE)}"/>',
-                    STEM_FILL),
+    # The ridge lines are holes in the fruit (even-odd fill), so they are true hollows.
+    "body.svg": svg(f'<path fill="url(#g)" fill-rule="evenodd" d="{path(BODY, *SLOTS)}"/>', BODY_FILL),
+    "ends.svg": svg(f'<path fill="url(#s)" d="{path(STEM, TIP)}"/>', ENDS_FILL),
     "rim.svg": rim_svg(),
 }
 
@@ -240,35 +250,23 @@ ICON_JSON = {
     # Front to back.
     "groups": [
         {
-            # The ridge lines: faint frosted glass on top of the fruit.
-            "name": "Lines",
-            "layers": [{"name": "Lines", "image-name": "lines.svg", "glass": True, "opacity": 0.55}],
-            "lighting": "individual",
-            "specular": True,
-            "shadow": {"kind": "none", "opacity": 0},
-            "translucency": {"enabled": True, "value": 0.4},
-        },
-        {
-            "name": "Stem",
-            "layers": [{"name": "Stem", "image-name": "stem.svg", "glass": True}],
-            "lighting": "individual",
-            "specular": True,
-            "shadow": {"kind": "neutral", "opacity": 0.5},
-            "translucency": {"enabled": True, "value": 0.15},
-        },
-        {
-            # The two halves, lit separately so each catches its own rim of
-            # light, and the gap between them reads as the split. Their
-            # chromatic shadow throws a yellow glow onto the black.
+            # The fruit: yellow glass. Its chromatic shadow throws a yellow glow
+            # onto the black, and the specular edge runs along the outline and
+            # into every hollow line.
             "name": "Banana",
-            "layers": [
-                {"name": "Left", "image-name": "left.svg", "glass": True},
-                {"name": "Right", "image-name": "right.svg", "glass": True},
-            ],
+            "layers": [{"name": "Body", "image-name": "body.svg", "glass": True}],
             "lighting": "individual",
             "specular": True,
             "shadow": {"kind": "layer-color", "opacity": 1},
             "translucency": {"enabled": True, "value": 0.2},
+        },
+        {
+            "name": "Ends",
+            "layers": [{"name": "Ends", "image-name": "ends.svg", "glass": True}],
+            "lighting": "individual",
+            "specular": True,
+            "shadow": {"kind": "neutral", "opacity": 0.5},
+            "translucency": {"enabled": True, "value": 0.15},
         },
         {
             "name": "Rim",
