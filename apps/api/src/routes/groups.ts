@@ -11,9 +11,19 @@ import { chunks, runBatch, type Stmt } from '../lib/batch';
 import { listExpenses } from '../lib/expenses';
 import { groupPayload, loadGroup } from '../lib/groups';
 import { newId, newToken, sha256 } from '../lib/ids';
+import { appOrigin } from '../lib/origin';
 import { groupEntries, summarize } from '../lib/ledger';
 import { inviteEmail, sendLater } from '../lib/mail';
-import { addMemberStmts, myGroupIds, personRefSchema, resolvePeople, type ResolvedPerson } from '../lib/people';
+import { csvResponse, ledgerCsv } from '../lib/export';
+import {
+  addMemberStmts,
+  loadUsers,
+  myGroupIds,
+  personRefSchema,
+  publicUser,
+  resolvePeople,
+  type ResolvedPerson,
+} from '../lib/people';
 import { activityStmts, changeStmts, groupMemberIds, notify, type Scope } from '../lib/records';
 import { currentUserId, requireUser } from '../lib/session';
 import { clampInt, currencySchema, jsonBody } from '../lib/validate';
@@ -282,6 +292,22 @@ groups.get('/:id/expenses', async (c) => {
   return c.json({ expenses });
 });
 
+/** Every live expense and payment in the group as a CSV file. */
+groups.get('/:id/export.csv', async (c) => {
+  const me = currentUserId(c);
+  const db = c.var.db;
+  const id = c.req.param('id');
+  await requireGroupMember(db, id, me);
+  const group = (await loadGroup(db, id))!;
+  const payload = await groupPayload(db, group);
+  const expenses = await listExpenses(db, me, { groupId: id, friendId: null, deleted: false, limit: 100_000, offset: 0 });
+  const inExpenses = new Set(expenses.flatMap((e) => e.shares.map((s) => s.userId)));
+  const known = [...payload.members, ...payload.formerMembers];
+  const missing = [...inExpenses].filter((uid) => !known.some((p) => p.id === uid));
+  const extra = [...(await loadUsers(db, missing)).values()].map(publicUser);
+  return csvResponse(ledgerCsv([...known, ...extra], expenses), `${group.name}-${new Date().toISOString().slice(0, 10)}`);
+});
+
 // ------------------------------------------------------------ invite links
 
 /** Make a new invite link. Older links for the group stop working ("reset link"). */
@@ -306,7 +332,7 @@ groups.post('/:id/invite', async (c) => {
       expiresAt: now + INVITE_TTL,
     }),
   ]);
-  return c.json({ token, url: `${c.env.APP_ORIGIN}/invite/${token}`, expiresAt: now + INVITE_TTL }, 201);
+  return c.json({ token, url: `${appOrigin(c)}/invite/${token}`, expiresAt: now + INVITE_TTL }, 201);
 });
 
 groups.delete('/:id/invite', async (c) => {

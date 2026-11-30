@@ -17,7 +17,19 @@ export function publicMe(user: UserRow) {
     timeZone: user.timeZone,
     locale: user.locale,
     emailRecoveryDisabled: user.emailRecoveryDisabled,
+    paymentHandles: parseHandles(user.paymentHandles),
   };
+}
+
+export type PaymentHandles = Partial<Record<'venmo' | 'paypal' | 'cashapp' | 'revolut' | 'upi' | 'monzo', string>>;
+
+export function parseHandles(raw: string | null): PaymentHandles {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as PaymentHandles;
+  } catch {
+    return {};
+  }
 }
 
 export async function loadUser(db: Db, userId: string): Promise<UserRow> {

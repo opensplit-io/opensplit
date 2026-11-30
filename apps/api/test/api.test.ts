@@ -405,6 +405,53 @@ describe('placeholders and invites', () => {
   });
 });
 
+describe('export and reminders', () => {
+  it('exports a group as CSV in the Splitwise layout', async () => {
+    const [a, b] = [await makeUser('Ana'), await makeUser('Ben')];
+    const group = await newGroup(a, [b]);
+    await addExpense(a, group.id, equal('30.00', a.id, [a.id, b.id]), 'Dinner, downtown');
+    const response = await call(`/api/groups/${group.id}/export.csv`, { token: a.token });
+    expect(response.headers.get('Content-Type')).toContain('text/csv');
+    const text = await response.text();
+    expect(text.split('\r\n')[0]).toBe('Date,Description,Category,Cost,Currency,Ana,Ben');
+    expect(text.split('\r\n')[1]).toBe(`${DATE},"Dinner, downtown",General,30.00,USD,15.00,-15.00`);
+    const outsider = await makeUser('Dee');
+    expect((await call(`/api/groups/${group.id}/export.csv`, { token: outsider.token })).status).toBe(404);
+  });
+
+  it('sends a reminder email once a day, only when the friend owes you', async () => {
+    const [a, b] = [await makeUser('Ana'), await makeUser('Ben')];
+    await newGroup(a, [b]);
+    expect((await api(a, `/api/friends/${b.id}/remind`, { json: {} })).body.error).toBe('nothing_owed');
+    await addExpense(a, null, equal('20.00', a.id, [a.id, b.id]));
+    expect((await api(a, `/api/friends/${b.id}/remind`, { json: {} })).status).toBe(200);
+    const mail = consoleOutbox.filter((m) => m.to === b.email).at(-1)!;
+    expect(mail.text).toContain('you owe them 10.00 USD');
+    expect((await api(a, `/api/friends/${b.id}/remind`, { json: {} })).status).toBe(429);
+    expect((await api(b, `/api/friends/${a.id}/remind`, { json: {} })).body.error).toBe('nothing_owed');
+  });
+});
+
+describe('dev tools', () => {
+  it('demo sign-in and sample data work in local dev', async () => {
+    const signIn = await call('/api/dev/signin', { json: { name: 'Demo Person' } });
+    expect(signIn.status).toBe(200);
+    const cookie = `os_session=${signIn.headers.getSetCookie()[0]!.split(';')[0]!.split('=')[1]}`;
+    expect((await call('/api/dev/seed', { cookie, json: {} })).status).toBe(200);
+    const groups = (await (await call('/api/groups', { cookie })).json()) as Json;
+    expect(groups.groups[0].name).toBe('Lisbon trip');
+  });
+
+  it('are off when email is real (a deployed Worker)', async () => {
+    const off = await call('/api/dev/signin', { json: { name: 'x' }, env: { EMAIL_TRANSPORT: 'resend' } });
+    expect(off.status).toBe(404);
+    const providers = (await (await call('/api/auth/providers', { env: { EMAIL_TRANSPORT: 'resend' } })).json()) as Json;
+    expect(providers.demo).toBe(false);
+    // And the origin no longer follows the request.
+    expect(providers.origin).toBe(testEnv.APP_ORIGIN);
+  });
+});
+
 describe('comments and activity', () => {
   it('comments are for the people in the expense; only the author can delete one', async () => {
     const [a, b, d] = [await makeUser('Ana'), await makeUser('Ben'), await makeUser('Dee')];

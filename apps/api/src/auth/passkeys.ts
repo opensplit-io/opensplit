@@ -12,7 +12,7 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import * as schema from '../db/schema';
-import type { Env } from '../env';
+import type { RelyingParty } from '../lib/origin';
 import type { Db } from '../lib/db';
 import { newId } from '../lib/ids';
 
@@ -47,7 +47,7 @@ export interface RegistrationTarget {
 /** Start a passkey registration: store the challenge and return browser options. */
 export async function startRegistration(
   db: Db,
-  env: Env,
+  rp: RelyingParty,
   target: RegistrationTarget,
 ): Promise<{ challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }> {
   const handle = target.userId ?? target.pendingUserId;
@@ -57,8 +57,8 @@ export async function startRegistration(
     : [];
 
   const options = await generateRegistrationOptions({
-    rpName: env.RP_NAME,
-    rpID: env.RP_ID,
+    rpName: rp.name,
+    rpID: rp.id,
     userName: target.userName,
     userDisplayName: target.displayName,
     userID: Uint8Array.from(new TextEncoder().encode(handle)),
@@ -105,14 +105,14 @@ export interface NewPasskey {
 }
 
 /** Verify a registration response against its challenge. */
-export async function verifyRegistration(env: Env, challenge: ChallengeRow, response: unknown): Promise<NewPasskey> {
+export async function verifyRegistration(rp: RelyingParty, challenge: ChallengeRow, response: unknown): Promise<NewPasskey> {
   let verification;
   try {
     verification = await verifyRegistrationResponse({
       response: response as RegistrationResponseJSON,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: env.APP_ORIGIN,
-      expectedRPID: env.RP_ID,
+      expectedOrigin: rp.origin,
+      expectedRPID: rp.id,
       requireUserVerification: true,
     });
   } catch {
@@ -147,9 +147,9 @@ export function passkeyInsert(userId: string, passkey: NewPasskey, name: string 
 /** Start a passkey sign-in. Discoverable credentials: no allow list, so no account lookup. */
 export async function startAuthentication(
   db: Db,
-  env: Env,
+  rp: RelyingParty,
 ): Promise<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }> {
-  const options = await generateAuthenticationOptions({ rpID: env.RP_ID, userVerification: 'required' });
+  const options = await generateAuthenticationOptions({ rpID: rp.id, userVerification: 'required' });
   const challengeId = newId();
   const now = Date.now();
   await db.insert(schema.authChallenges).values({
@@ -163,7 +163,7 @@ export async function startAuthentication(
 }
 
 /** Verify a sign-in response. Returns the user id; updates the counter. */
-export async function verifyAuthentication(db: Db, env: Env, challenge: ChallengeRow, response: unknown): Promise<string> {
+export async function verifyAuthentication(db: Db, rp: RelyingParty, challenge: ChallengeRow, response: unknown): Promise<string> {
   const json = response as AuthenticationResponseJSON;
   if (!json || typeof json.id !== 'string') throw new HTTPException(400, { message: 'passkey_invalid' });
 
@@ -193,8 +193,8 @@ export async function verifyAuthentication(db: Db, env: Env, challenge: Challeng
     verification = await verifyAuthenticationResponse({
       response: json,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: env.APP_ORIGIN,
-      expectedRPID: env.RP_ID,
+      expectedOrigin: rp.origin,
+      expectedRPID: rp.id,
       credential: {
         id: passkey.id,
         publicKey: new Uint8Array(passkey.publicKey),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "181e3d46-5e69-490e-9a46-04ad6a1704b3",
+  "id": "f8223f12-9d5a-4b2f-9bf2-a1b5396a1af9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activities": {
@@ -2909,6 +2909,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "payment_handles": {
+          "name": "payment_handles",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "email_recovery_disabled": {
           "name": "email_recovery_disabled",

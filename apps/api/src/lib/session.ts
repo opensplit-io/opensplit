@@ -6,6 +6,7 @@ import type { AppEnv } from '../app-env';
 import * as schema from '../db/schema';
 import { getDb } from './db';
 import { newToken, sha256 } from './ids';
+import { appOrigin, isHttpsOrigin } from './origin';
 
 export const SESSION_COOKIE = 'os_session';
 const DAY = 24 * 60 * 60 * 1000;
@@ -14,10 +15,6 @@ const BEARER_TTL = 90 * DAY;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export type SessionKind = 'cookie' | 'bearer';
-
-export function isHttps(c: Context<AppEnv>): boolean {
-  return c.env.APP_ORIGIN.startsWith('https://');
-}
 
 /**
  * Start a session. The token is returned (bearer) or set as an HttpOnly cookie;
@@ -39,7 +36,7 @@ export async function createSession(c: Context<AppEnv>, userId: string, kind: Se
   if (kind === 'cookie') {
     setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
-      secure: isHttps(c),
+      secure: isHttpsOrigin(c),
       sameSite: 'Lax',
       path: '/',
       maxAge: Math.floor(ttl / 1000),
@@ -100,7 +97,7 @@ export const sessionMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
 /** CSRF guard for cookie sessions (on top of SameSite=Lax): a write must come from the app's origin. */
 export function assertSameOrigin(c: Context<AppEnv>): void {
   if (c.var.authKind === 'cookie' && !SAFE_METHODS.has(c.req.method)) {
-    if (c.req.header('Origin') !== c.env.APP_ORIGIN) throw new HTTPException(403, { message: 'bad_origin' });
+    if (c.req.header('Origin') !== appOrigin(c)) throw new HTTPException(403, { message: 'bad_origin' });
   }
 }
 

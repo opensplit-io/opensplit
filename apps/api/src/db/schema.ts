@@ -42,6 +42,11 @@ export const users = sqliteTable('users', {
   locale: text('locale').notNull().default('en'),
   /** A person added by name or email who has not signed in yet. */
   isPlaceholder: integer('is_placeholder', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Where friends can pay this user (JSON: { venmo, paypal, cashapp, revolut,
+   * upi, monzo }). Settle up turns these into payment app links.
+   */
+  paymentHandles: text('payment_handles'),
   /** "Recovery only with Apple or Google": turns off email-code passkey recovery. */
   emailRecoveryDisabled: integer('email_recovery_disabled', { mode: 'boolean' }).notNull().default(false),
   createdAt: createdAt(),

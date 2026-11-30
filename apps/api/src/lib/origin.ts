@@ -1,0 +1,60 @@
+import type { Context } from 'hono';
+import type { AppEnv } from '../app-env';
+import type { Env } from '../env';
+
+/**
+ * The origin the app is served from, and the WebAuthn relying party id.
+ *
+ * In production both are fixed (APP_ORIGIN, RP_ID). In local dev,
+ * DEV_TRUST_REQUEST_ORIGIN="true" makes them follow the request, so the app
+ * also works when it is opened through a tunnel or a tailnet name rather than
+ * http://localhost:5173. Never set that flag on a deployed Worker: it would let
+ * any Host header choose the origin.
+ */
+function trustRequest(env: Env): boolean {
+  // Double guard: a deployed Worker sends real email, so it can never trust the request.
+  return env.DEV_TRUST_REQUEST_ORIGIN === 'true' && env.EMAIL_TRANSPORT === 'console';
+}
+
+export function appOrigin(c: Context<AppEnv>): string {
+  if (!trustRequest(c.env)) return c.env.APP_ORIGIN;
+  const url = new URL(c.req.url);
+  const host = c.req.header('X-Forwarded-Host')?.split(',')[0]?.trim() || c.req.header('Host') || url.host;
+  // A tunnel can end TLS before the dev server, so the scheme is not always
+  // known here. The browser's own Origin header is right when its host matches.
+  const sent = c.req.header('Origin');
+  if (sent) {
+    try {
+      if (new URL(sent).host === host) return sent;
+    } catch {
+      // Not a URL: fall through.
+    }
+  }
+  const proto = c.req.header('X-Forwarded-Proto')?.split(',')[0]?.trim() || url.protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
+export function rpId(c: Context<AppEnv>): string {
+  if (!trustRequest(c.env)) return c.env.RP_ID;
+  return new URL(appOrigin(c)).hostname;
+}
+
+/** WebAuthn relying party for this request. */
+export interface RelyingParty {
+  id: string;
+  origin: string;
+  name: string;
+}
+
+export function relyingParty(c: Context<AppEnv>): RelyingParty {
+  return { id: rpId(c), origin: appOrigin(c), name: c.env.RP_NAME };
+}
+
+export function isHttpsOrigin(c: Context<AppEnv>): boolean {
+  return appOrigin(c).startsWith('https://');
+}
+
+/** Dev-only helpers (demo sign-in, sample data) are on only with the console email transport. */
+export function devToolsEnabled(env: Env): boolean {
+  return env.DEV_TOOLS === 'true' && env.EMAIL_TRANSPORT === 'console';
+}

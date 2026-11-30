@@ -5,6 +5,7 @@ import type { AppEnv } from './app-env';
 import { auth } from './auth/routes';
 import type { Env } from './env';
 import { sessionMiddleware } from './lib/session';
+import { dev } from './routes/dev';
 import { comments, expenses, payments } from './routes/expenses';
 import { friends } from './routes/friends';
 import { groups, invites } from './routes/groups';
@@ -27,6 +28,7 @@ api.route('/comments', comments);
 api.route('/activity', activity);
 api.route('/sync', sync);
 api.route('/live', live);
+api.route('/dev', dev);
 
 export const app = new Hono<AppEnv>();
 

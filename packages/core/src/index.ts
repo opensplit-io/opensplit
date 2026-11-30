@@ -44,3 +44,13 @@ export {
   type CalendarDate,
 } from './recurrence';
 export { csvField, csvRow, exportCsv, type ExportRow } from './csv';
+export {
+  CATEGORIES,
+  CATEGORY_GROUPS,
+  getCategory,
+  guessCategory,
+  type Category,
+  type CategoryGroup,
+} from './categories';
+export { paymentLinks, supports, type PaymentApp, type PaymentLink } from './payment-links';
+export { parseQuickAdd, matchPerson, type QuickAddPerson, type QuickAddResult } from './quick-add';

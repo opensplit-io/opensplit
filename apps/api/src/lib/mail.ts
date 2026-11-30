@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv } from '../app-env';
 import { emailTransport, type EmailMessage } from './email';
+import { appOrigin } from './origin';
 
 /** Send without blocking the response. A failed email never fails the write. */
 export function sendLater(c: Context<AppEnv>, messages: EmailMessage[]): void {
@@ -27,7 +28,7 @@ export function inviteEmail(
   options: { groupName?: string; link?: string } = {},
 ): EmailMessage {
   const app = c.env.RP_NAME;
-  const link = options.link ?? c.env.APP_ORIGIN;
+  const link = options.link ?? appOrigin(c);
   const where = options.groupName ? ` to the group "${options.groupName}"` : '';
   return {
     to,

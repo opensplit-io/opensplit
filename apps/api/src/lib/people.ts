@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { normalizeEmail } from '../auth/codes';
-import { cleanName, nameFromEmail, type UserRow } from '../auth/users';
+import { cleanName, nameFromEmail, parseHandles, type PaymentHandles, type UserRow } from '../auth/users';
 import * as schema from '../db/schema';
 import { chunks, insertRows, type Stmt } from './batch';
 import type { Db } from './db';
@@ -16,6 +16,8 @@ export interface PublicUser {
   email: string | null;
   avatarKey: string | null;
   isPlaceholder: boolean;
+  /** Where to pay this person (shown to friends for settle up links). */
+  paymentHandles: PaymentHandles;
 }
 
 export function publicUser(user: UserRow): PublicUser {
@@ -25,6 +27,7 @@ export function publicUser(user: UserRow): PublicUser {
     email: user.email,
     avatarKey: user.avatarKey,
     isPlaceholder: user.isPlaceholder,
+    paymentHandles: parseHandles(user.paymentHandles),
   };
 }
 

@@ -28,4 +28,9 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
 
   TURNSTILE_SECRET?: string;
+
+  /** Local dev only: follow the request's origin (tunnels, tailnet names). See lib/origin.ts. */
+  DEV_TRUST_REQUEST_ORIGIN?: string;
+  /** Local dev only: demo sign-in and sample data. Needs EMAIL_TRANSPORT=console as well. */
+  DEV_TOOLS?: string;
 }

@@ -23,7 +23,12 @@
     "APP_ORIGIN": "http://localhost:5173",
     "RP_ID": "localhost",
     "RP_NAME": "OpenSplit",
+    // These top-level vars are for local dev and tests only. A deployed env
+    // (env.staging, env.production in M4) defines its own vars and sets
+    // EMAIL_TRANSPORT to "resend", which also switches both DEV_ flags off.
     "EMAIL_TRANSPORT": "console",
+    "DEV_TOOLS": "true",
+    "DEV_TRUST_REQUEST_ORIGIN": "true",
     "EMAIL_FROM": "OpenSplit <hello@opensplit.io>",
     "APPLE_TEAM_ID": "426324Q3LG",
     "APPLE_SERVICES_ID": "io.opensplit.web",

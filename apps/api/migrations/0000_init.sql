@@ -406,6 +406,7 @@ CREATE TABLE `users` (
 	`time_zone` text DEFAULT 'UTC' NOT NULL,
 	`locale` text DEFAULT 'en' NOT NULL,
 	`is_placeholder` integer DEFAULT false NOT NULL,
+	`payment_handles` text,
 	`email_recovery_disabled` integer DEFAULT false NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,

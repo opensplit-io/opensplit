@@ -11,10 +11,10 @@ import {
   createSession,
   currentUserId,
   destroySession,
-  isHttps,
   requireUser,
   type SessionKind,
 } from '../lib/session';
+import { appOrigin, devToolsEnabled, isHttpsOrigin, relyingParty } from '../lib/origin';
 import { checkTurnstile } from '../lib/turnstile';
 import { clientIp, jsonBody, safeRedirectPath } from '../lib/validate';
 import { issueCode, normalizeEmail, useCode } from './codes';
@@ -48,6 +48,21 @@ async function signedIn(c: Context<AppEnv>, userId: string, kind: SessionKind) {
   const user = await loadUser(c.var.db, userId);
   return c.json({ user: publicMe(user), ...(kind === 'bearer' ? { token } : {}) });
 }
+
+/** Which sign-in buttons the app should show on this origin. */
+auth.get('/providers', (c) => {
+  const origin = appOrigin(c);
+  const host = new URL(origin).hostname;
+  return c.json({
+    // WebAuthn needs a secure context: https, or plain http on localhost. An IP address never works.
+    passkey: (origin.startsWith('https://') || host === 'localhost') && !/^[\d.]+$|:/.test(host),
+    google: Boolean(c.env.GOOGLE_CLIENT_SECRET) && origin === c.env.APP_ORIGIN,
+    // Apple only accepts the return URL registered for the Services ID (https://opensplit.io).
+    apple: origin === c.env.APP_ORIGIN && origin.startsWith('https://'),
+    demo: devToolsEnabled(c.env),
+    origin,
+  });
+});
 
 // ------------------------------------------------------------ email code -> passkey
 
@@ -115,14 +130,14 @@ auth.post('/email/verify', async (c) => {
       displayName: name ?? nameFromEmail(email),
     };
   }
-  const { challengeId, options } = await startRegistration(db, c.env, target);
+  const { challengeId, options } = await startRegistration(db, relyingParty(c), target);
   return c.json({ mode, challengeId, options });
 });
 
 /** A signed-in user adds another passkey (another device or password manager). */
 auth.post('/passkey/register/options', requireUser, async (c) => {
   const user = await loadUser(c.var.db, currentUserId(c));
-  const result = await startRegistration(c.var.db, c.env, {
+  const result = await startRegistration(c.var.db, relyingParty(c), {
     source: 'session',
     userId: user.id,
     pendingUserId: null,
@@ -152,7 +167,7 @@ auth.post('/passkey/register/verify', async (c) => {
     assertSameOrigin(c);
   }
 
-  const passkey = await verifyRegistration(c.env, challenge, body.response);
+  const passkey = await verifyRegistration(relyingParty(c), challenge, body.response);
   const duplicate = await db
     .select({ id: schema.passkeys.id })
     .from(schema.passkeys)
@@ -210,12 +225,12 @@ auth.post('/passkey/register/verify', async (c) => {
 
 // ------------------------------------------------------------ passkey sign-in
 
-auth.post('/passkey/login/options', async (c) => c.json(await startAuthentication(c.var.db, c.env)));
+auth.post('/passkey/login/options', async (c) => c.json(await startAuthentication(c.var.db, relyingParty(c))));
 
 auth.post('/passkey/login/verify', async (c) => {
   const body = await jsonBody(c, z.object({ challengeId: z.string().max(64), response: z.unknown(), session: sessionKind }));
   const challenge = await takeChallenge(c.var.db, body.challengeId, 'authenticate');
-  const userId = await verifyAuthentication(c.var.db, c.env, challenge, body.response);
+  const userId = await verifyAuthentication(c.var.db, relyingParty(c), challenge, body.response);
   return signedIn(c, userId, body.session);
 });
 
@@ -319,7 +334,7 @@ auth.post('/logout', requireUser, async (c) => {
 function setStateCookie(c: Context<AppEnv>, id: string): void {
   setCookie(c, OAUTH_COOKIE, id, {
     httpOnly: true,
-    secure: isHttps(c),
+    secure: isHttpsOrigin(c),
     sameSite: 'Lax',
     path: '/api/auth',
     maxAge: Math.floor(OAUTH_TTL / 1000),
@@ -393,7 +408,7 @@ auth.get('/google/start', async (c) => {
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
     client_id: c.env.GOOGLE_CLIENT_ID,
-    redirect_uri: `${c.env.APP_ORIGIN}/api/auth/google/callback`,
+    redirect_uri: `${appOrigin(c)}/api/auth/google/callback`,
     response_type: 'code',
     scope: 'openid email profile',
     state: state.id,
@@ -417,7 +432,7 @@ auth.get('/google/callback', (c) =>
         code,
         client_id: c.env.GOOGLE_CLIENT_ID,
         client_secret: c.env.GOOGLE_CLIENT_SECRET ?? '',
-        redirect_uri: `${c.env.APP_ORIGIN}/api/auth/google/callback`,
+        redirect_uri: `${appOrigin(c)}/api/auth/google/callback`,
         grant_type: 'authorization_code',
         code_verifier: row.codeVerifier ?? '',
       }).toString(),
@@ -448,7 +463,7 @@ auth.get('/apple/start', async (c) => {
   const url = new URL('https://appleid.apple.com/auth/authorize');
   url.search = new URLSearchParams({
     client_id: c.env.APPLE_SERVICES_ID,
-    redirect_uri: `${c.env.APP_ORIGIN}/api/auth/apple/callback`,
+    redirect_uri: `${appOrigin(c)}/api/auth/apple/callback`,
     response_type: 'code id_token',
     response_mode: 'form_post',
     scope: 'name email',

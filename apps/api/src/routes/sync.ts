@@ -10,6 +10,7 @@ import { chunks } from '../lib/batch';
 import { loadExpense, withDetails, type ExpensePayload } from '../lib/expenses';
 import { groupPayload, loadGroup } from '../lib/groups';
 import { summarize } from '../lib/ledger';
+import { appOrigin } from '../lib/origin';
 import { loadUsers, publicUser } from '../lib/people';
 import { currentUserId, requireUser } from '../lib/session';
 import { clampInt, currencySchema, jsonBody } from '../lib/validate';
@@ -29,8 +30,26 @@ me.patch('/', async (c) => {
       defaultCurrency: currencySchema.optional(),
       timeZone: z.string().max(64).optional(),
       locale: z.string().max(16).optional(),
+      paymentHandles: z
+        .object({
+          venmo: z.string().max(60),
+          paypal: z.string().max(60),
+          cashapp: z.string().max(60),
+          revolut: z.string().max(60),
+          upi: z.string().max(100),
+          monzo: z.string().max(60),
+        })
+        .partial()
+        .optional(),
     }),
   );
+  const handles = body.paymentHandles
+    ? Object.fromEntries(
+        Object.entries(body.paymentHandles)
+          .map(([key, value]): [string, string] => [key, (value ?? '').trim().replace(/^[@$]/, '')])
+          .filter(([, value]) => value !== '' && /^[A-Za-z0-9._@-]+$/.test(value)),
+      )
+    : undefined;
   const id = currentUserId(c);
   const name = body.name === undefined ? undefined : cleanName(body.name);
   if (body.name !== undefined && !name) throw new HTTPException(400, { message: 'bad_request' });
@@ -48,11 +67,63 @@ me.patch('/', async (c) => {
       ...(body.defaultCurrency ? { defaultCurrency: body.defaultCurrency } : {}),
       ...(body.timeZone ? { timeZone: body.timeZone } : {}),
       ...(body.locale ? { locale: body.locale } : {}),
+      ...(handles ? { paymentHandles: JSON.stringify(handles) } : {}),
       updatedAt: Date.now(),
     })
     .where(eq(schema.users.id, id))
     .run();
   return c.json(publicMe(await loadUser(c.var.db, id)));
+});
+
+/** Events a user can get email or push for. Defaults: both on, except the ones listed in OFF_BY_DEFAULT. */
+export const NOTIFICATION_EVENTS = [
+  'expense_added',
+  'expense_updated',
+  'comment_added',
+  'payment_added',
+  'added_to_group',
+  'friend_added',
+  'reminder',
+  'monthly_summary',
+] as const;
+const OFF_BY_DEFAULT = new Set(['expense_updated', 'monthly_summary']);
+
+me.get('/notifications', async (c) => {
+  const rows = await c.var.db
+    .select()
+    .from(schema.notificationPrefs)
+    .where(eq(schema.notificationPrefs.userId, currentUserId(c)))
+    .all();
+  const stored = new Map(rows.map((r) => [r.event, r]));
+  return c.json({
+    prefs: NOTIFICATION_EVENTS.map((event) => {
+      const row = stored.get(event);
+      const on = !OFF_BY_DEFAULT.has(event);
+      return { event, email: row ? row.email : on, push: row ? row.push : on };
+    }),
+  });
+});
+
+me.put('/notifications', async (c) => {
+  const body = await jsonBody(
+    c,
+    z.object({
+      prefs: z.array(z.object({ event: z.enum(NOTIFICATION_EVENTS), email: z.boolean(), push: z.boolean() })).max(20),
+    }),
+  );
+  const userId = currentUserId(c);
+  const db = c.var.db;
+  for (const pref of body.prefs) {
+    await db
+      .insert(schema.notificationPrefs)
+      .values({ userId, event: pref.event, email: pref.email, push: pref.push })
+      .onConflictDoUpdate({
+        target: [schema.notificationPrefs.userId, schema.notificationPrefs.event],
+        set: { email: pref.email, push: pref.push },
+      })
+      .run();
+  }
+  return c.json({ ok: true });
 });
 
 /** Dashboard: totals per currency, every friend balance, every group balance. */
@@ -253,7 +324,7 @@ export const live = new Hono<AppEnv>();
 live.get('/', requireUser, async (c) => {
   if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') throw new HTTPException(426, { message: 'expected_websocket' });
   // A cross-site page must not open a socket with this user's cookie.
-  if (c.var.authKind === 'cookie' && c.req.header('Origin') !== c.env.APP_ORIGIN) {
+  if (c.var.authKind === 'cookie' && c.req.header('Origin') !== appOrigin(c)) {
     throw new HTTPException(403, { message: 'bad_origin' });
   }
   const stub = c.env.LIVE.getByName(`user:${currentUserId(c)}`);
