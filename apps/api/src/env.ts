@@ -56,4 +56,18 @@ export interface Env {
   /** Local dev only: a Bridge project key, used as an OpenAI-compatible operator key when AI_API_KEY is not set. */
   BRIDGE_API_KEY?: string;
   BRIDGE_BASE_URL?: string;
+
+  // ---------------------------------------------------------------- billing (Pro)
+  /** Stripe secret key (sk_live_… or sk_test_…). Without it, web checkout is off. */
+  STRIPE_SECRET_KEY?: string;
+  /** Stripe webhook signing secret (whsec_…). */
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** The Stripe price id for Pro, monthly (price_…). Not a secret. */
+  STRIPE_PRICE_ID?: string;
+  /** Google Play service account JSON (client_email, private_key). */
+  GOOGLE_PLAY_SERVICE_ACCOUNT?: string;
+  /** Shared token in the Pub/Sub push URL (?token=…) for Play notifications. */
+  GOOGLE_PLAY_RTDN_TOKEN?: string;
+  /** Local dev and tests only: one extra trusted root for App Store JWS (Xcode StoreKit testing). */
+  APPLE_EXTRA_ROOT_CA_B64?: string;
 }

@@ -12,6 +12,7 @@ import { friends } from './routes/friends';
 import { fx } from './routes/fx';
 import { groups, invites } from './routes/groups';
 import { ai } from './routes/ai';
+import { billing } from './routes/billing';
 import { data } from './routes/data';
 import { receipts } from './routes/receipts';
 import { stats } from './routes/stats';
@@ -40,6 +41,7 @@ api.route('/stats', stats);
 api.route('/receipts', receipts);
 api.route('/ai', ai);
 api.route('/data', data);
+api.route('/billing', billing);
 
 export const app = new Hono<AppEnv>();
 

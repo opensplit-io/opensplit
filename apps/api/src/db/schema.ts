@@ -515,11 +515,28 @@ export const entitlements = sqliteTable(
     product: text('product').notNull().default('pro_monthly'),
     status: text('status', { enum: ['active', 'grace', 'expired', 'revoked'] }).notNull(),
     expiresAt: integer('expires_at'),
+    /** Store purchases: "sandbox" (TestFlight, App Review, test cards) or "production". */
+    environment: text('environment', { enum: ['sandbox', 'production'] }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('entitlements_source_external').on(t.source, t.externalId), index('entitlements_user').on(t.userId)],
 );
+
+/**
+ * Per-user billing ids. `appAccountToken` is the UUID the iOS app passes to
+ * StoreKit, so App Store notifications can be matched to the account that
+ * bought. `stripeCustomerId` links web subscriptions and the customer portal.
+ */
+export const billingAccounts = sqliteTable('billing_accounts', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  appAccountToken: text('app_account_token').notNull().unique(),
+  stripeCustomerId: text('stripe_customer_id').unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 /** A Pro member sharing AI scanning with a group, and how much of their quota it may use. */
 export const groupSponsors = sqliteTable(
