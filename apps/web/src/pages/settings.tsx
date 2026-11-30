@@ -1,19 +1,19 @@
 import { CURRENCIES } from '@opensplit/core';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { KeyRound, LogOut, Monitor, Moon, Sparkles, Sun, Trash2 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CreditCard, KeyRound, LogOut, Monitor, Moon, Sparkles, Sun, Trash2, UserX } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useApp } from '../components/app-context';
 import { YourData } from '../components/data-import';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
-import { Button, Card, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
+import { Button, Card, Dialog, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
 import { api } from '../lib/api';
 import { messageFor } from '../lib/errors';
 import { relativeTime } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { addPasskey, browserSupportsWebAuthn, wasCancelled } from '../lib/passkey';
-import { queryClient, refreshAll, useAiStatus, useProviders } from '../lib/query';
+import { queryClient, refreshAll, useAiStatus, useBilling, useProviders } from '../lib/query';
 import { getTheme, setTheme, type Theme } from '../lib/theme';
 import type { Me, PaymentHandles } from '../lib/types';
 
@@ -26,14 +26,164 @@ export function SettingsPage() {
       <Profile me={me} />
       <PaymentApps me={me} />
       <SignInMethods me={me} />
+      <ProSection />
       <AiSettings />
       <Section title={t('settings.data', 'Your data')} body={t('settings.dataBody', 'Download everything as a file, restore a group from a backup, or bring your groups over from Splitwise.')}>
         <YourData />
       </Section>
       <Notifications />
       <Appearance />
+      <DeleteAccount />
       <SignOut />
+      <p className="pb-6 text-center text-xs text-zinc-500">
+        <Link to="/terms" className="hover:underline">
+          {t('legal.terms', 'Terms')}
+        </Link>
+        {' · '}
+        <Link to="/privacy" className="hover:underline">
+          {t('legal.privacy', 'Privacy')}
+        </Link>
+      </p>
     </div>
+  );
+}
+
+const STORE_NAMES: Record<string, string> = { app_store: 'the App Store', play: 'Google Play', stripe: 'the web', manual: 'a gift' };
+
+/** Pro: $5 a month, only for AI receipt reading. Everything else is free. */
+function ProSection() {
+  const t = useT();
+  const toast = useToast();
+  const billing = useBilling();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const data = billing.data;
+
+  // Back from Stripe Checkout: the webhook may take a moment, so check again.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('pro') !== 'thanks') return;
+    window.history.replaceState(null, '', window.location.pathname);
+    toast.show(t('settings.proThanks', 'Thank you! Pro turns on as soon as the payment is confirmed.'));
+    const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['billing'] }).then(() => queryClient.invalidateQueries({ queryKey: ['ai'] })), 2500);
+    return () => window.clearTimeout(timer);
+  }, [t, toast]);
+
+  const open = async (path: string, key: string) => {
+    setBusy(key);
+    setError(null);
+    try {
+      const { url } = await api<{ url: string }>(path, { json: {} });
+      window.location.assign(url);
+    } catch (e) {
+      setError(messageFor(e));
+      setBusy(null);
+    }
+  };
+
+  const current = data?.subscriptions.find((s) => s.status === 'active' || s.status === 'grace');
+  return (
+    <Section
+      title={t('settings.pro', 'OpenSplit Pro')}
+      body={t('settings.proBody', 'Everything in OpenSplit is free. Pro ($5 a month) adds AI receipt reading, and one Pro member turns it on for their groups. It pays for the servers and the app stores, nothing more.')}
+    >
+      {billing.isPending ? (
+        <PageLoading />
+      ) : data?.pro ? (
+        <div className="space-y-3 text-sm">
+          <p className="flex items-center gap-2 font-medium">
+            <Sparkles className="size-5 text-brand-600" />
+            {current?.status === 'grace'
+              ? t('settings.proGrace', 'You have Pro, but the last payment did not go through. Update your payment details to keep it.')
+              : t('settings.proActive', 'You have Pro from {{store}}.', { store: STORE_NAMES[current?.source ?? 'manual'] })}
+          </p>
+          {current?.expiresAt && (
+            <p className="text-zinc-500">{t('settings.proUntil', 'Paid until {{date}}.', { date: new Date(current.expiresAt).toLocaleDateString() })}</p>
+          )}
+          {current?.source === 'stripe' && data.stripe.portal ? (
+            <Button variant="secondary" icon={<CreditCard className="size-4" />} busy={busy === 'portal'} onClick={() => void open('/api/billing/stripe/portal', 'portal')}>
+              {t('settings.proManage', 'Manage or cancel')}
+            </Button>
+          ) : current?.source === 'app_store' ? (
+            <p className="text-zinc-500">{t('settings.proManageApple', 'To cancel, open Settings on your iPhone, tap your name, then Subscriptions.')}</p>
+          ) : current?.source === 'play' ? (
+            <p className="text-zinc-500">{t('settings.proManagePlay', 'To cancel, open Google Play, tap your profile, then Payments and subscriptions.')}</p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="space-y-3 text-sm">
+          {data?.stripe.available ? (
+            <Button icon={<Sparkles className="size-4" />} busy={busy === 'checkout'} onClick={() => void open('/api/billing/stripe/checkout', 'checkout')}>
+              {t('settings.proBuy', 'Get Pro for $5 a month')}
+            </Button>
+          ) : (
+            <p className="text-zinc-500">{t('settings.proInApp', 'Get Pro in the OpenSplit iPhone app. You can also use your own AI key below, for free.')}</p>
+          )}
+        </div>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+    </Section>
+  );
+}
+
+/** The App Store requires that people can delete their account in the app. */
+function DeleteAccount() {
+  const t = useT();
+  const navigate = useNavigate();
+  const billing = useBilling();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const storeSub = billing.data?.subscriptions.find((s) => (s.status === 'active' || s.status === 'grace') && (s.source === 'app_store' || s.source === 'play'));
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/me', { method: 'DELETE', json: { confirm: true } });
+      queryClient.clear();
+      await navigate({ to: '/signin' });
+    } catch (e) {
+      setError(messageFor(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title={t('settings.deleteTitle', 'Delete your account')} body={t('settings.deleteBody', 'Settle up first. Your name, email, sign-in methods and settings are removed. Shared expenses stay in your friends’ history as “Deleted user”.')}>
+      <Button variant="ghost" className="text-red-600" icon={<UserX className="size-4" />} onClick={() => setOpen(true)}>
+        {t('settings.deleteButton', 'Delete my account')}
+      </Button>
+      {open && (
+        <Dialog
+          open
+          onClose={() => setOpen(false)}
+          title={t('settings.deleteConfirmTitle', 'Delete your account?')}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button variant="danger" busy={busy} onClick={() => void remove()}>
+                {t('settings.deleteConfirm', 'Delete my account')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-300">
+            <p>{t('settings.deleteWarning', 'This cannot be undone. You will be signed out on every device.')}</p>
+            {storeSub && (
+              <p className="font-medium">
+                {storeSub.source === 'app_store'
+                  ? t('settings.deleteApple', 'Your Pro subscription is billed by Apple. Cancel it in your iPhone’s Settings first, or Apple keeps charging you.')
+                  : t('settings.deletePlay', 'Your Pro subscription is billed by Google Play. Cancel it in Google Play first, or Google keeps charging you.')}
+              </p>
+            )}
+          </div>
+          <ErrorNote>{error}</ErrorNote>
+        </Dialog>
+      )}
+    </Section>
   );
 }
 
@@ -332,7 +482,7 @@ function AiSettings() {
             <span className="flex-1">
               {data?.pro
                 ? t('settings.proOn', 'You have Pro: {{used}} of {{quota}} scans used this month.', { used: data.used, quota: data.quota })
-                : t('settings.proOff', 'You do not have Pro. Pro ($5 a month) comes with the phone apps.')}
+                : t('settings.proOff', 'You do not have Pro. Use your own key below, or get Pro above.')}
             </span>
           </div>
           {(data?.keys ?? []).length > 0 && (

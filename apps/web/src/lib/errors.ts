@@ -49,6 +49,16 @@ const MESSAGES: Record<string, string> = {
   bad_image_type: 'Use a JPEG, PNG, WebP or GIF photo.',
   image_too_large: 'That photo is too large.',
   empty_image: 'That photo is empty.',
+  // Pro and billing
+  billing_unavailable: 'Pro cannot be bought here yet. Get it in the OpenSplit phone app.',
+  billing_failed: 'The payment service did not answer. Try again in a minute.',
+  already_pro: 'You already have Pro.',
+  purchase_other_account: 'This purchase belongs to another OpenSplit account.',
+  bad_signature: 'The purchase could not be checked.',
+  unknown_product: 'That is not an OpenSplit purchase.',
+  wrong_app: 'That is not an OpenSplit purchase.',
+  wrong_environment: 'That purchase was made in a test store.',
+  purchase_unknown: 'The store does not know this purchase.',
   // Import and backup
   file_too_large: 'That file is too large (5 MB at most).',
   empty_file: 'That file is empty.',

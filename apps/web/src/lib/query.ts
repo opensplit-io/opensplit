@@ -11,6 +11,7 @@ import type {
   Group,
   GroupSummary,
   HistoryEntry,
+  Billing,
   Me,
   Providers,
   User,
@@ -117,6 +118,9 @@ export const useAiStatus = (groupId: string | null) =>
     queryKey: ['ai', groupId],
     queryFn: () => api<AiStatus>(`/api/ai/status${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''}`),
   });
+
+/** Pro: which stores it came from, and whether web checkout is available. */
+export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api<Billing>('/api/billing') });
 
 export const useActivity = () =>
   useQuery({

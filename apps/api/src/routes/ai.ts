@@ -39,13 +39,16 @@ ai.get('/status', async (c) => {
     .from(schema.aiUsage)
     .where(and(eq(schema.aiUsage.chargedUserId, me), gte(schema.aiUsage.createdAt, monthStart())))
     .get();
+  const pro = await isPro(db, me);
   return c.json({
-    pro: await isPro(db, me),
+    pro,
     quota: monthlyQuota(c.env),
     used: await usedThisMonth(db, me),
     spentMicros: Number(spent?.micros ?? 0),
     keys,
     availability: await aiAvailability(db, c.env, me, groupId),
+    /** In a group, for a Pro member: whether they share receipt reading with it (on by default). */
+    sharing: groupId && pro ? (await groupSponsors(db, groupId)).some((s) => s.userId === me) : null,
   });
 });
 

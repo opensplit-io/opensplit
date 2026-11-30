@@ -9,6 +9,7 @@ import { FriendsPage } from './pages/friends';
 import { GroupPage } from './pages/group';
 import { GroupsPage } from './pages/groups';
 import { InvitePage } from './pages/invite';
+import { PrivacyPage, TermsPage } from './pages/legal';
 import { NotFoundPage } from './pages/not-found';
 import { ReceiptPage } from './pages/receipt';
 import { SettingsPage } from './pages/settings';
@@ -18,6 +19,9 @@ const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFou
 
 const signIn = createRoute({ getParentRoute: () => rootRoute, path: '/signin', component: SignInPage });
 const invite = createRoute({ getParentRoute: () => rootRoute, path: '/invite/$token', component: InvitePage });
+// Public: the stores, Google sign-in and Stripe link here.
+const terms = createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsPage });
+const privacy = createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyPage });
 
 /** Everything behind sign-in shares the app layout (sidebar, tab bar, add button). */
 const app = createRoute({ getParentRoute: () => rootRoute, id: 'app', component: AppLayout });
@@ -36,6 +40,8 @@ const receipt = createRoute({ getParentRoute: () => app, path: '/receipts/$recei
 const routeTree = rootRoute.addChildren([
   signIn,
   invite,
+  terms,
+  privacy,
   app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, receipt, settings]),
 ]);
 

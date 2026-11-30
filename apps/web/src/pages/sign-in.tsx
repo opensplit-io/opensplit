@@ -148,6 +148,14 @@ export function SignInPage() {
           <a className="underline" href={brand.repository} target="_blank" rel="noreferrer">
             {t('signin.openSource', 'Free and open source')}
           </a>
+          {' · '}
+          <a className="underline" href="/terms">
+            {t('legal.terms', 'Terms')}
+          </a>
+          {' · '}
+          <a className="underline" href="/privacy">
+            {t('legal.privacy', 'Privacy')}
+          </a>
         </p>
       </div>
     </div>

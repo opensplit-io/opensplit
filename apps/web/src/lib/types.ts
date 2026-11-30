@@ -158,6 +158,23 @@ export interface AiStatus {
   spentMicros: number;
   keys: { provider: 'anthropic' | 'openai'; hint: string; model: string | null; createdAt: number }[];
   availability: { available: boolean; reason: string | null; via: 'own' | 'server' | 'operator' | 'sponsor' | null };
+  /** In a group, for a Pro member: whether they share receipt reading with it. */
+  sharing?: boolean | null;
+}
+
+export interface Billing {
+  pro: boolean;
+  subscriptions: {
+    source: 'app_store' | 'play' | 'stripe' | 'manual';
+    status: 'active' | 'grace' | 'expired' | 'revoked';
+    expiresAt: number | null;
+    environment: 'sandbox' | 'production' | null;
+    updatedAt: number;
+  }[];
+  appAccountToken: string;
+  products: { apple: string; play: string };
+  stripe: { available: boolean; portal: boolean };
+  play: { available: boolean };
 }
 
 export interface Balances {

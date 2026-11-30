@@ -20,7 +20,7 @@ test('sign up with an email code and a passkey, sign out, sign back in with the 
 
   // The passkey shows in settings, and there is no password anywhere.
   await page.goto('/settings');
-  await expect(page.getByText('Sign-in methods')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign-in methods' })).toBeVisible();
   await expect(page.getByText(/on macOS|on Linux|on Windows|Chrome/).first()).toBeVisible();
   await expect(page.locator('input[type=password]')).toHaveCount(0);
 

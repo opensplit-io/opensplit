@@ -6,12 +6,12 @@ import { StatementImportDialog } from '../components/data-import';
 import { ExpenseList } from '../components/expense-list';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
-import { Avatar, BalanceText, Button, Card, Dialog, ErrorNote, IconButton, Input, PageLoading, Segmented, Textarea } from '../components/ui';
+import { Avatar, BalanceText, Button, Card, Dialog, ErrorNote, IconButton, Input, PageLoading, Segmented, Textarea, Toggle } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { messageFor } from '../lib/errors';
 import { money } from '../lib/format';
 import { useT } from '../lib/i18n';
-import { refreshAll, useGroup, useGroupExpenses, useOpenReceipts } from '../lib/query';
+import { queryClient, refreshAll, useAiStatus, useGroup, useGroupExpenses, useOpenReceipts } from '../lib/query';
 import type { Group, Receipt, User } from '../lib/types';
 import { GROUP_ICONS, GroupForm } from './groups';
 
@@ -202,6 +202,7 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
           </Card>
         )}
       </section>
+      <ShareProToggle groupId={group.id} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <a
           href={`/api/groups/${group.id}/export.csv`}
@@ -222,6 +223,39 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
       </div>
       {importing && <StatementImportDialog group={group} meId={meId} onClose={() => setImporting(false)} />}
     </div>
+  );
+}
+
+/** For a Pro member: share AI receipt reading with this group (on by default). */
+function ShareProToggle({ groupId }: { groupId: string }) {
+  const t = useT();
+  const ai = useAiStatus(groupId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!ai.data?.pro || ai.data.sharing == null) return null;
+  const change = async (on: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/ai/sponsor/${groupId}`, { method: 'PUT', json: { enabled: on } });
+      await queryClient.invalidateQueries({ queryKey: ['ai'] });
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-3">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium">{t('group.sharePro', 'Share receipt reading with this group')}</p>
+          <p className="text-xs text-zinc-500">{t('group.shareProBody', 'You have Pro. People here can scan receipts too; their scans count toward your monthly scans.')}</p>
+        </div>
+        <Toggle checked={ai.data.sharing} disabled={busy} onChange={(on) => void change(on)} label={t('group.sharePro', 'Share receipt reading with this group')} />
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </Card>
   );
 }
 
