@@ -1,3 +1,4 @@
+import { convertAmount } from '@opensplit/core';
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -7,6 +8,8 @@ import { cleanName, loadUser, publicMe } from '../auth/users';
 import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
 import { chunks } from '../lib/batch';
+import type { Db } from '../lib/db';
+import { ensureRates, getRate } from '../lib/fx';
 import { loadExpense, withDetails, type ExpensePayload } from '../lib/expenses';
 import { groupPayload, loadGroup } from '../lib/groups';
 import { summarize } from '../lib/ledger';
@@ -134,8 +137,12 @@ balances.get('/', async (c) => {
   const userId = currentUserId(c);
   const summary = await summarize(c.var.db, userId);
   const users = await loadUsers(c.var.db, [...summary.friends.keys()]);
+  const me = await loadUser(c.var.db, userId);
   return c.json({
     totals: summary.totals,
+    // Everything in the user's default currency at today's rates, when more
+    // than one currency is involved. Display only: balances stay per currency.
+    converted: summary.totals.length > 1 ? await convertTotals(c.var.db, summary.totals, me.defaultCurrency) : null,
     friends: [...summary.friends.entries()]
       .filter(([, amounts]) => amounts.length > 0)
       .map(([id, amounts]) => ({ user: users.has(id) ? publicUser(users.get(id)!) : { id }, balance: amounts })),
@@ -144,6 +151,25 @@ balances.get('/', async (c) => {
       .map(([groupId, amounts]) => ({ groupId, balance: amounts })),
   });
 });
+
+async function convertTotals(
+  db: Db,
+  totals: { currency: string; owe: number; owed: number; net: number }[],
+  target: string,
+): Promise<{ currency: string; owe: number; owed: number; net: number; rateDate: string } | null> {
+  await ensureRates(db).catch(() => undefined);
+  let owe = 0;
+  let owed = 0;
+  let rateDate = '9999-12-31';
+  for (const t of totals) {
+    const rate = await getRate(db, t.currency, target);
+    if (!rate) return null;
+    owe += convertAmount(t.owe, t.currency, target, rate.rate);
+    owed += convertAmount(t.owed, t.currency, target, rate.rate);
+    if (rate.date < rateDate) rateDate = rate.date;
+  }
+  return { currency: target, owe, owed, net: owed - owe, rateDate };
+}
 
 // ------------------------------------------------------------ activity feed
 

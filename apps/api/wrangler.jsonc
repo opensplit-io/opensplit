@@ -24,6 +24,8 @@
     "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // Daily jobs (src/jobs.ts): exchange rates, recurring expenses, digests.
+  "triggers": { "crons": ["17 6 * * *"] },
   "vars": {
     // Local dev uses "localhost": WebAuthn does not accept an IP address as the
     // relying party id, so passkeys cannot work on http://127.0.0.1.

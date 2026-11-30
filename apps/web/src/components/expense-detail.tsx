@@ -1,5 +1,5 @@
-import { getCategory } from '@opensplit/core';
-import { History, MessageSquare, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { convertedInput, getCategory } from '@opensplit/core';
+import { ArrowRightLeft, History, MessageSquare, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { messageFor } from '../lib/errors';
@@ -58,6 +58,44 @@ export function ExpenseDetail({ id, onClose, onEdit }: { id: string; onClose: ()
     }
   };
 
+  /**
+   * Move the expense into the viewer's default currency at today's rate. The
+   * shares keep their proportions (core convertedInput) and the note records
+   * the original amount, so nothing is lost.
+   */
+  const convert = async () => {
+    if (!expense) return;
+    setBusy('convert');
+    setError(null);
+    try {
+      const to = me.defaultCurrency;
+      const rate = await api<{ rate: string; date: string }>(`/api/fx/rate?from=${expense.currency}&to=${to}`);
+      const input = convertedInput(
+        expense.shares.map((s) => ({ user: s.userId, paid: s.paid, owed: s.owed })),
+        expense.currency,
+        to,
+        rate.rate,
+      );
+      const note = t('expense.convertedNote', 'Converted from {{amount}} at 1 {{from}} = {{rate}} {{to}} ({{date}}).', {
+        amount: money(expense.total, expense.currency),
+        from: expense.currency,
+        rate: rate.rate,
+        to,
+        date: rate.date,
+      });
+      await api(`/api/expenses/${expense.id}`, {
+        method: 'PATCH',
+        json: { version: expense.version, input, notes: [expense.notes, note].filter(Boolean).join('\n') },
+      });
+      await refreshAll();
+      toast.show(t('expense.convertedDone', 'Converted to {{currency}}', { currency: to }));
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const restore = async () => {
     if (!expense) return;
     setBusy('restore');
@@ -83,6 +121,11 @@ export function ExpenseDetail({ id, onClose, onEdit }: { id: string; onClose: ()
           <Button variant="ghost" className="mr-auto text-red-600 dark:text-red-400" icon={<Trash2 className="size-4" />} busy={busy === 'delete'} onClick={() => void remove()}>
             {t('common.delete', 'Delete')}
           </Button>
+          {!expense.isPayment && expense.currency !== me.defaultCurrency && (
+            <Button icon={<ArrowRightLeft className="size-4" />} busy={busy === 'convert'} onClick={() => void convert()}>
+              {t('expense.convertTo', 'Convert to {{currency}}', { currency: me.defaultCurrency })}
+            </Button>
+          )}
           {!expense.isPayment && (
             <Button variant="primary" icon={<Pencil className="size-4" />} onClick={() => onEdit(expense.id)}>
               {t('common.edit', 'Edit')}

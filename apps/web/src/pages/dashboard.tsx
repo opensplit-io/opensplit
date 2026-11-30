@@ -14,7 +14,7 @@ export function DashboardPage() {
   const groups = useGroups();
 
   if (balances.isPending) return <PageLoading />;
-  const data = balances.data ?? { totals: [], friends: [], groups: [] };
+  const data = balances.data ?? { totals: [], converted: null, friends: [], groups: [] };
   const owe = data.friends.filter((f) => f.balance.some((b) => b.amount < 0));
   const owed = data.friends.filter((f) => f.balance.some((b) => b.amount > 0));
   const settled = data.friends.length === 0;
@@ -40,6 +40,15 @@ export function DashboardPage() {
         <Total label={t('dashboard.youOwe', 'You owe')} values={data.totals.filter((x) => x.owe > 0).map((x) => ({ currency: x.currency, amount: -x.owe }))} />
         <Total label={t('dashboard.youAreOwed', 'You are owed')} values={data.totals.filter((x) => x.owed > 0).map((x) => ({ currency: x.currency, amount: x.owed }))} />
       </Card>
+      {data.converted && (
+        <p className="-mt-4 mb-6 px-1 text-xs text-zinc-500">
+          {t('dashboard.converted', 'All together about {{amount}} in {{currency}}, at the exchange rates of {{date}}.', {
+            amount: money(data.converted.net, data.converted.currency, { signed: true }),
+            currency: data.converted.currency,
+            date: data.converted.rateDate,
+          })}
+        </p>
+      )}
 
       {settled ? (
         <Card>

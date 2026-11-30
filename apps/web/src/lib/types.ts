@@ -114,6 +114,8 @@ export interface Friend extends User {
 
 export interface Balances {
   totals: { currency: string; owe: number; owed: number; net: number }[];
+  /** All currencies in the user's default, at the latest rates (only when there are several). */
+  converted: { currency: string; owe: number; owed: number; net: number; rateDate: string } | null;
   friends: { user: User; balance: Amounts }[];
   groups: { groupId: string; balance: Amounts }[];
 }

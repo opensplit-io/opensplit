@@ -54,3 +54,4 @@ export {
 } from './categories';
 export { paymentLinks, supports, type PaymentApp, type PaymentLink } from './payment-links';
 export { parseQuickAdd, matchPerson, type QuickAddPerson, type QuickAddResult } from './quick-add';
+export { convertAmount, convertedInput, crossRate, rateFromNumber, type ConvertibleLine } from './fx';
