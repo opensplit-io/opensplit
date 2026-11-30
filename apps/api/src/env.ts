@@ -1,0 +1,27 @@
+/** Bindings and settings the Worker gets from wrangler.jsonc and secrets. */
+export interface Env {
+  DB: D1Database;
+
+  /** The web app origin, e.g. https://opensplit.io. Also the WebAuthn origin. */
+  APP_ORIGIN: string;
+  /** WebAuthn relying party id: the bare domain, e.g. opensplit.io. */
+  RP_ID: string;
+  RP_NAME: string;
+
+  /** "resend" in staging and production, "console" in dev and tests. */
+  EMAIL_TRANSPORT: 'resend' | 'console';
+  EMAIL_FROM: string;
+  RESEND_API_KEY?: string;
+
+  APPLE_TEAM_ID: string;
+  APPLE_SERVICES_ID: string;
+  APPLE_BUNDLE_ID: string;
+  APPLE_KEY_ID: string;
+  APPLE_PRIVATE_KEY?: string;
+
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_IOS_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET?: string;
+
+  TURNSTILE_SECRET?: string;
+}

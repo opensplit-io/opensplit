@@ -1,0 +1,31 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "opensplit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "opensplit",
+      // Placeholder for local dev and tests. M4 replaces it with the real id from `wrangler d1 create`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "http://127.0.0.1:5173",
+    "RP_ID": "127.0.0.1",
+    "RP_NAME": "OpenSplit",
+    "EMAIL_TRANSPORT": "console",
+    "EMAIL_FROM": "OpenSplit <hello@opensplit.io>",
+    "APPLE_TEAM_ID": "426324Q3LG",
+    "APPLE_SERVICES_ID": "io.opensplit.web",
+    "APPLE_BUNDLE_ID": "io.opensplit.app",
+    "APPLE_KEY_ID": "PV8Z5XV7B4",
+    "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
+    "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com"
+  }
+  // Secrets (never in this file): RESEND_API_KEY, GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY,
+  // TURNSTILE_SECRET. Locally they go in the gitignored .dev.vars; in production, `wrangler secret put`.
+}
