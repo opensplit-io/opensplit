@@ -4,6 +4,12 @@
 #
 #   apps/ios/scripts/install-device.sh [device-udid] [api-base-url]
 #
+# The device and the API come from the arguments, or else from the
+# environment variables OPENSPLIT_DEVICE and OPENSPLIT_API_BASE. Put those in
+# apps/ios/.signing/device.env (gitignored) to keep them on this Mac only:
+#   OPENSPLIT_DEVICE=<udid from `xcrun devicectl list devices`>
+#   OPENSPLIT_API_BASE=https://<this-mac>.<tailnet>.ts.net:8443
+#
 # Needs, in apps/ios/.signing/ (gitignored):
 #   app.mobileprovision      iOS App Development profile for io.opensplit.app
 #   widget.mobileprovision   the same for io.opensplit.app.widget
@@ -13,13 +19,24 @@
 #
 # API base URL: the phone cannot reach localhost, so point it at a server the
 # phone can reach (for example the dev server shared on the tailnet with
-# `tailscale serve --bg --https=8443 http://127.0.0.1:5173`).
+# `tailscale serve --bg --https=8443 http://127.0.0.1:5173`), or at
+# https://opensplit.io.
 set -euo pipefail
 
-DEVICE="${1:-YOUR-DEVICE-UDID}"
-API="${2:-https://your-mac.your-tailnet.ts.net:8443}"
-TEAM=426324Q3LG
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# Local settings for this Mac and phone, never committed.
+if [ -f "$HERE/.signing/device.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$HERE/.signing/device.env"
+  set +a
+fi
+
+DEVICE="${1:-${OPENSPLIT_DEVICE:-}}"
+API="${2:-${OPENSPLIT_API_BASE:-}}"
+[ -n "$DEVICE" ] || { echo "no device: pass a UDID or set OPENSPLIT_DEVICE (see the top of this script)" >&2; exit 1; }
+[ -n "$API" ] || { echo "no API base URL: pass one or set OPENSPLIT_API_BASE (see the top of this script)" >&2; exit 1; }
+TEAM=426324Q3LG
 SIG="$HERE/.signing"
 OUT="${TMPDIR:-/tmp}/opensplit-device"
 PB=/usr/libexec/PlistBuddy
