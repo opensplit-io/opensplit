@@ -202,7 +202,7 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
           </Card>
         )}
       </section>
-      <ShareProToggle groupId={group.id} />
+      <ShareCreditsToggle groupId={group.id} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         <a
           href={`/api/groups/${group.id}/export.csv`}
@@ -226,13 +226,14 @@ function Balances({ group, meId }: { group: Group; meId: string }) {
   );
 }
 
-/** For a Pro member: share AI receipt reading with this group (on by default). */
-function ShareProToggle({ groupId }: { groupId: string }) {
+/** Let the other members of this group use my receipt credits (off unless turned on). */
+function ShareCreditsToggle({ groupId }: { groupId: string }) {
   const t = useT();
   const ai = useAiStatus(groupId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!ai.data?.pro || ai.data.sharing == null) return null;
+  // Shown to anyone with credits, and to anyone already sharing (so they can turn it off).
+  if (!ai.data || ai.data.sharing == null || (ai.data.credits <= 0 && !ai.data.sharing)) return null;
   const change = async (on: boolean) => {
     setBusy(true);
     setError(null);
@@ -249,10 +250,12 @@ function ShareProToggle({ groupId }: { groupId: string }) {
     <Card className="p-3">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium">{t('group.sharePro', 'Share receipt reading with this group')}</p>
-          <p className="text-xs text-zinc-500">{t('group.shareProBody', 'You have Pro. People here can scan receipts too; their scans count toward your monthly scans.')}</p>
+          <p className="text-sm font-medium">{t('group.shareCredits', 'Share my receipt credits with this group')}</p>
+          <p className="text-xs text-zinc-500">
+            {t('group.shareCreditsBody', 'When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have {{count}}.', { count: ai.data.credits })}
+          </p>
         </div>
-        <Toggle checked={ai.data.sharing} disabled={busy} onChange={(on) => void change(on)} label={t('group.sharePro', 'Share receipt reading with this group')} />
+        <Toggle checked={ai.data.sharing} disabled={busy} onChange={(on) => void change(on)} label={t('group.shareCredits', 'Share my receipt credits with this group')} />
       </div>
       <ErrorNote>{error}</ErrorNote>
     </Card>

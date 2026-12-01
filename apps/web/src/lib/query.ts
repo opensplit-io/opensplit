@@ -112,14 +112,14 @@ export const useOpenReceipts = (groupId: string | null) =>
     queryFn: async () => (await api<{ receipts: Receipt[] }>(`/api/receipts${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''}`)).receipts,
   });
 
-/** Pro status, quota and whether AI can be used in this group (or outside groups). */
+/** Receipt credits and whether AI can be used in this group (or outside groups). */
 export const useAiStatus = (groupId: string | null) =>
   useQuery({
     queryKey: ['ai', groupId],
     queryFn: () => api<AiStatus>(`/api/ai/status${groupId ? `?groupId=${encodeURIComponent(groupId)}` : ''}`),
   });
 
-/** Pro: which stores it came from, and whether web checkout is available. */
+/** Receipt credits: the balance, purchase history, and whether web checkout is available. */
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api<Billing>('/api/billing') });
 
 export const useActivity = () =>

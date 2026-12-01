@@ -151,29 +151,32 @@ export interface Receipt {
   shares: { userId: string; items: number; total: number }[];
 }
 
+/** The one thing OpenSplit sells: a one-time pack of receipt credits. */
+export interface Pack {
+  credits: number;
+  /** Display price, e.g. "$20". The stores show their own local price. */
+  price: string;
+}
+
 export interface AiStatus {
-  pro: boolean;
-  quota: number;
-  used: number;
+  /** Receipts left: one credit reads one receipt (rescans and "assign in words" on it are free). */
+  credits: number;
+  pack: Pack;
   spentMicros: number;
   keys: { provider: 'anthropic' | 'openai'; hint: string; model: string | null; createdAt: number }[];
-  availability: { available: boolean; reason: string | null; via: 'own' | 'server' | 'operator' | 'sponsor' | null };
-  /** In a group, for a Pro member: whether they share receipt reading with it. */
+  availability: { available: boolean; reason: string | null; via: 'own' | 'server' | 'operator' | 'shared' | null };
+  /** In a group: whether I let the other members use my credits here (off unless turned on). */
   sharing?: boolean | null;
 }
 
 export interface Billing {
-  pro: boolean;
-  subscriptions: {
-    source: 'app_store' | 'play' | 'stripe' | 'manual';
-    status: 'active' | 'grace' | 'expired' | 'revoked';
-    expiresAt: number | null;
-    environment: 'sandbox' | 'production' | null;
-    updatedAt: number;
-  }[];
+  credits: number;
+  pack: Pack;
+  /** Purchases, refunds and the welcome credits, newest first. */
+  history: { delta: number; reason: 'welcome' | 'purchase' | 'refund' | 'grant'; source: 'app_store' | 'play' | 'stripe' | 'manual' | null; createdAt: number }[];
   appAccountToken: string;
   products: { apple: string; play: string };
-  stripe: { available: boolean; portal: boolean };
+  stripe: { available: boolean };
   play: { available: boolean };
 }
 

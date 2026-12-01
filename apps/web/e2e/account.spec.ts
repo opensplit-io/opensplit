@@ -10,18 +10,21 @@ test('terms and privacy are public pages', async ({ page }) => {
   await expect(page.getByText('We never store passwords.')).toBeVisible();
 });
 
-test('Pro shows in settings, and a Pro member can stop sharing it with a group', async ({ page }) => {
+test('receipt credits show in settings, and sharing them with a group is opt-in', async ({ page }) => {
   await demoSignIn(page, unique('Pia'));
   await page.goto('/settings');
-  // No store is set up locally: the page says where to get Pro.
-  await expect(page.getByRole('heading', { name: 'OpenSplit Pro' })).toBeVisible();
-  await expect(page.getByText('Get Pro in the OpenSplit iPhone app.')).toBeVisible();
+  // Everyone starts with 3 free credits. No store is set up locally: the page says where to top up.
+  await expect(page.getByRole('heading', { name: 'Receipt credits' })).toBeVisible();
+  await expect(page.getByTestId('credit-balance')).toHaveText('3');
+  await expect(page.getByText('pays our Claude bill')).toBeVisible();
+  await expect(page.getByText('Top up in the OpenSplit iPhone or Android app.')).toBeVisible();
+  await expect(page.getByText(/\bPro\b/)).toHaveCount(0);
 
-  // Dev-only: grant Pro by hand.
-  const granted = await page.request.post('/api/dev/pro', { data: { on: true }, headers: { Origin: 'http://localhost:5173' } });
+  // Dev-only: add credits by hand.
+  const granted = await page.request.post('/api/dev/credits', { data: { credits: 100 }, headers: { Origin: 'http://localhost:5173' } });
   expect(granted.ok()).toBeTruthy();
   await page.reload();
-  await expect(page.getByText('You have Pro from a gift.')).toBeVisible();
+  await expect(page.getByTestId('credit-balance')).toHaveText('103');
 
   await page.goto('/groups');
   await page.getByRole('button', { name: 'New group' }).click();
@@ -31,7 +34,9 @@ test('Pro shows in settings, and a Pro member can stop sharing it with a group',
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('heading', { name: groupName })).toBeVisible();
   await page.getByRole('radio', { name: 'Balances' }).click();
-  const share = page.getByRole('switch', { name: 'Share receipt reading with this group' });
+  const share = page.getByRole('switch', { name: 'Share my receipt credits with this group' });
+  await expect(share).toHaveAttribute('aria-checked', 'false');
+  await share.click();
   await expect(share).toHaveAttribute('aria-checked', 'true');
   await share.click();
   await expect(share).toHaveAttribute('aria-checked', 'false');

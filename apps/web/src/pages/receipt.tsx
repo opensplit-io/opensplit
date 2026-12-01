@@ -185,9 +185,11 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
               <p className="font-medium">{t('receipt.reading', 'Reading the receipt… this takes a few seconds.')}</p>
             ) : aiOk ? (
               <p className="text-zinc-600 dark:text-zinc-300">
-                {ai.data?.availability.via === 'sponsor'
-                  ? t('receipt.aiSponsor', 'A Pro member of this group shares receipt reading with you.')
-                  : t('receipt.aiOn', 'Take a photo and the items fill in by themselves.')}
+                {ai.data?.availability.via === 'shared'
+                  ? t('receipt.aiShared', 'Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves.')
+                  : ai.data?.availability.via === 'operator'
+                    ? t('receipt.aiCredits', 'Take a photo and the items fill in by themselves. Uses 1 of your {{count}} receipt credits.', { count: ai.data.credits })
+                    : t('receipt.aiOn', 'Take a photo and the items fill in by themselves.')}
               </p>
             ) : (
               <p className="text-zinc-500">{ai.data?.availability.reason ? codeMessage(ai.data.availability.reason) : t('receipt.aiOff', 'Type the items, then everyone taps what they had.')}</p>

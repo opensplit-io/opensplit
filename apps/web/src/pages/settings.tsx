@@ -26,7 +26,7 @@ export function SettingsPage() {
       <Profile me={me} />
       <PaymentApps me={me} />
       <SignInMethods me={me} />
-      <ProSection />
+      <CreditsSection />
       <AiSettings />
       <Section title={t('settings.data', 'Your data')} body={t('settings.dataBody', 'Download everything as a file, restore a group from a backup, or bring your groups over from Splitwise.')}>
         <YourData />
@@ -48,76 +48,90 @@ export function SettingsPage() {
   );
 }
 
-const STORE_NAMES: Record<string, string> = { app_store: 'the App Store', play: 'Google Play', stripe: 'the web', manual: 'a gift' };
+const STORE_NAMES: Record<string, string> = { app_store: 'App Store', play: 'Google Play', stripe: 'web', manual: 'gift' };
 
-/** Pro: $5 a month, only for AI receipt reading. Everything else is free. */
-function ProSection() {
+/**
+ * Receipt credits: a one-time $20 top-up for 100 AI receipt reads. No
+ * subscription. Everything else in OpenSplit is free.
+ */
+function CreditsSection() {
   const t = useT();
   const toast = useToast();
   const billing = useBilling();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = billing.data;
 
   // Back from Stripe Checkout: the webhook may take a moment, so check again.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('pro') !== 'thanks') return;
+    if (params.get('credits') !== 'thanks') return;
     window.history.replaceState(null, '', window.location.pathname);
-    toast.show(t('settings.proThanks', 'Thank you! Pro turns on as soon as the payment is confirmed.'));
+    toast.show(t('settings.creditsThanks', 'Thank you! Your credits arrive as soon as the payment is confirmed.'));
     const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['billing'] }).then(() => queryClient.invalidateQueries({ queryKey: ['ai'] })), 2500);
     return () => window.clearTimeout(timer);
   }, [t, toast]);
 
-  const open = async (path: string, key: string) => {
-    setBusy(key);
+  const checkout = async () => {
+    setBusy(true);
     setError(null);
     try {
-      const { url } = await api<{ url: string }>(path, { json: {} });
+      const { url } = await api<{ url: string }>('/api/billing/stripe/checkout', { json: {} });
       window.location.assign(url);
     } catch (e) {
       setError(messageFor(e));
-      setBusy(null);
+      setBusy(false);
     }
   };
 
-  const current = data?.subscriptions.find((s) => s.status === 'active' || s.status === 'grace');
+  const pack = data?.pack ?? { credits: 100, price: '$20' };
+  const purchases = (data?.history ?? []).filter((h) => h.reason === 'purchase' || h.reason === 'refund');
   return (
     <Section
-      title={t('settings.pro', 'OpenSplit Pro')}
-      body={t('settings.proBody', 'Everything in OpenSplit is free. Pro ($5 a month) adds AI receipt reading, and one Pro member turns it on for their groups. It pays for the servers and the app stores, nothing more.')}
+      title={t('settings.credits', 'Receipt credits')}
+      body={t(
+        'settings.creditsBody',
+        'OpenSplit is free. The one thing that costs us real money is AI reading your receipt photos, so that part runs on credits: one credit reads one receipt (reading it again is free).',
+      )}
     >
       {billing.isPending ? (
         <PageLoading />
-      ) : data?.pro ? (
-        <div className="space-y-3 text-sm">
-          <p className="flex items-center gap-2 font-medium">
-            <Sparkles className="size-5 text-brand-700 dark:text-brand-300" />
-            {current?.status === 'grace'
-              ? t('settings.proGrace', 'You have Pro, but the last payment did not go through. Update your payment details to keep it.')
-              : t('settings.proActive', 'You have Pro from {{store}}.', { store: STORE_NAMES[current?.source ?? 'manual'] })}
-          </p>
-          {current?.expiresAt && (
-            <p className="text-zinc-500">{t('settings.proUntil', 'Paid until {{date}}.', { date: new Date(current.expiresAt).toLocaleDateString() })}</p>
-          )}
-          {current?.source === 'stripe' && data.stripe.portal ? (
-            <Button variant="secondary" icon={<CreditCard className="size-4" />} busy={busy === 'portal'} onClick={() => void open('/api/billing/stripe/portal', 'portal')}>
-              {t('settings.proManage', 'Manage or cancel')}
-            </Button>
-          ) : current?.source === 'app_store' ? (
-            <p className="text-zinc-500">{t('settings.proManageApple', 'To cancel, open Settings on your iPhone, tap your name, then Subscriptions.')}</p>
-          ) : current?.source === 'play' ? (
-            <p className="text-zinc-500">{t('settings.proManagePlay', 'To cancel, open Google Play, tap your profile, then Payments and subscriptions.')}</p>
-          ) : null}
-        </div>
       ) : (
-        <div className="space-y-3 text-sm">
-          {data?.stripe.available ? (
-            <Button icon={<Sparkles className="size-4" />} busy={busy === 'checkout'} onClick={() => void open('/api/billing/stripe/checkout', 'checkout')}>
-              {t('settings.proBuy', 'Get Pro for $5 a month')}
-            </Button>
-          ) : (
-            <p className="text-zinc-500">{t('settings.proInApp', 'Get Pro in the OpenSplit iPhone app. You can also use your own AI key below, for free.')}</p>
+        <div className="space-y-4 text-sm">
+          <div className="flex items-center gap-3 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-800/50">
+            <Sparkles className="size-6 shrink-0 text-brand-700 dark:text-brand-300" />
+            <div className="flex-1">
+              <p className="text-2xl font-semibold tabular-nums" data-testid="credit-balance">
+                {data?.credits ?? 0}
+              </p>
+              <p className="text-zinc-500">{data?.credits === 1 ? t('settings.creditsLeftOne', 'receipt left') : t('settings.creditsLeft', 'receipts left')}</p>
+            </div>
+            {data?.stripe.available && (
+              <Button icon={<CreditCard className="size-4" />} busy={busy} onClick={() => void checkout()}>
+                {t('settings.creditsBuy', 'Top up: {{credits}} for {{price}}', { credits: pack.credits, price: pack.price })}
+              </Button>
+            )}
+          </div>
+          <p className="text-zinc-500">
+            {t(
+              'settings.creditsWhy',
+              'A {{price}} top-up is {{credits}} receipts, paid once. No subscription, no expiry. It pays our Claude bill so we can keep building OpenSplit in the open (and keep everything else free, forever).',
+              { price: pack.price, credits: pack.credits },
+            )}
+          </p>
+          {!data?.stripe.available && <p className="text-zinc-500">{t('settings.creditsInApp', 'Top up in the OpenSplit iPhone or Android app. Typing items is always free, and so is using your own AI key below.')}</p>}
+          {purchases.length > 0 && (
+            <ul className="divide-y divide-zinc-100 text-zinc-500 dark:divide-zinc-800">
+              {purchases.map((p) => (
+                <li key={`${p.createdAt}-${p.delta}`} className="flex justify-between py-1.5">
+                  <span>
+                    {p.reason === 'refund' ? t('settings.creditsRefund', 'Refund') : t('settings.creditsPurchase', 'Top-up')}
+                    {p.source ? ` · ${STORE_NAMES[p.source] ?? p.source}` : ''} · {new Date(p.createdAt).toLocaleDateString()}
+                  </span>
+                  <span className="tabular-nums">{p.delta > 0 ? `+${p.delta}` : p.delta}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -134,7 +148,7 @@ function DeleteAccount() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const storeSub = billing.data?.subscriptions.find((s) => (s.status === 'active' || s.status === 'grace') && (s.source === 'app_store' || s.source === 'play'));
+  const credits = billing.data?.credits ?? 0;
 
   const remove = async () => {
     setBusy(true);
@@ -172,11 +186,9 @@ function DeleteAccount() {
         >
           <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-300">
             <p>{t('settings.deleteWarning', 'This cannot be undone. You will be signed out on every device.')}</p>
-            {storeSub && (
+            {credits > 0 && (
               <p className="font-medium">
-                {storeSub.source === 'app_store'
-                  ? t('settings.deleteApple', 'Your Pro subscription is billed by Apple. Cancel it in your iPhone’s Settings first, or Apple keeps charging you.')
-                  : t('settings.deletePlay', 'Your Pro subscription is billed by Google Play. Cancel it in Google Play first, or Google keeps charging you.')}
+                {t('settings.deleteCredits', 'Your {{count}} unused receipt credits go with the account. They cannot be moved or refunded later.', { count: credits })}
               </p>
             )}
           </div>
@@ -424,7 +436,7 @@ function SignInMethods({ me }: { me: Me }) {
 }
 
 /**
- * Receipt reading: Pro status and this month's scans, or your own AI key.
+ * Receipt reading with your own AI key (free, no credits used).
  * The key is sent once, checked by the server, stored encrypted, and only a
  * short hint ever comes back.
  */
@@ -471,20 +483,12 @@ function AiSettings() {
   return (
     <Section
       title={t('settings.ai', 'Receipt reading (AI)')}
-      body={t('settings.aiBody', 'Typing items and splitting a receipt are free. Reading a receipt photo with AI needs Pro, or your own Anthropic or OpenAI key. One Pro member unlocks it for their groups.')}
+      body={t('settings.aiBody', 'Have your own Anthropic or OpenAI key? Add it and receipt reading runs on your key, free, without using credits.')}
     >
       {status.isPending ? (
         <PageLoading />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">
-            <Sparkles className="size-5 text-brand-700 dark:text-brand-300" />
-            <span className="flex-1">
-              {data?.pro
-                ? t('settings.proOn', 'You have Pro: {{used}} of {{quota}} scans used this month.', { used: data.used, quota: data.quota })
-                : t('settings.proOff', 'You do not have Pro. Use your own key below, or get Pro above.')}
-            </span>
-          </div>
           {(data?.keys ?? []).length > 0 && (
             <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {data!.keys.map((k) => (
