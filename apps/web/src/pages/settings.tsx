@@ -7,7 +7,7 @@ import { useApp } from '../components/app-context';
 import { YourData } from '../components/data-import';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
-import { Button, Card, Dialog, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
+import { Button, Card, Dialog, ErrorNote, Field, Input, PageLoading, Segmented, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { startTopUp } from '../lib/billing';
 import { messageFor } from '../lib/errors';
@@ -406,17 +406,6 @@ function SignInMethods({ me }: { me: Me }) {
                 {t('settings.linkGoogle', 'Link Google')}
               </a>
             )}
-          </div>
-          <div className="flex items-start justify-between gap-4 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
-            <div>
-              <p className="text-sm font-medium">{t('settings.recoveryOnly', 'Recover only with Apple or Google')}</p>
-              <p className="text-xs text-zinc-500">{t('settings.recoveryOnlyBody', 'Turn off email-code recovery. Safer if someone could read your email. Needs Apple or Google linked first.')}</p>
-            </div>
-            <Toggle
-              checked={me.emailRecoveryDisabled}
-              label={t('settings.recoveryOnly', 'Recover only with Apple or Google')}
-              onChange={(value) => void run('recovery', () => api('/api/auth/recovery', { method: 'PUT', json: { emailRecoveryDisabled: value } }))}
-            />
           </div>
           <ErrorNote>{error}</ErrorNote>
         </div>
