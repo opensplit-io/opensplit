@@ -23,6 +23,7 @@ android {
         // (Credential Manager), so the server accepts it next to the iOS client.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com\"")
         buildConfigField("String", "PLAY_PACK_PRODUCT", "\"receipts_100\"")
+        buildConfigField("String", "REPOSITORY_URL", "\"https://github.com/opensplit-io/opensplit\"")
     }
 
     buildTypes {

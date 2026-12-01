@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Brand {
     static let name = "OpenSplit"
-    static let tagline = "Split expenses with friends. Every feature, free forever."
+    static let tagline = "Split expenses with friends. 100% free forever."
     static let domain = "opensplit.io"
     static let webURL = "https://opensplit.io"
     static let supportEmail = "support@opensplit.io"

@@ -2,7 +2,7 @@
   "$comment": "The single source of truth for the product's name and identity. Rename the app here.",
   "name": "OpenSplit",
   "slug": "opensplit",
-  "tagline": "Split expenses with friends. Every feature, free forever.",
+  "tagline": "Split expenses with friends. 100% free forever.",
   "description": "A free, open-source app for splitting bills with friends, housemates and trips. No limits, no ads, no paywall.",
   "domain": "opensplit.io",
   "webUrl": "https://opensplit.io",

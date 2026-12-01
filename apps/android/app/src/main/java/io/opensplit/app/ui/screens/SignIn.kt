@@ -46,11 +46,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.opensplit.app.BuildConfig
 import io.opensplit.app.R
 import io.opensplit.app.core.ApiError
 import io.opensplit.app.core.AppState
@@ -156,7 +158,7 @@ fun SignInScreen(app: AppState) {
             Spacer(Modifier.height(18.dp))
             Text("OpenSplit", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(6.dp))
-            Text("Split expenses with friends. Every feature, free forever.", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center)
+            Text("Split expenses with friends. 100% free forever.", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(40.dp))
 
             // The same card and buttons as the web sign-in page.
@@ -202,7 +204,24 @@ fun SignInScreen(app: AppState) {
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("OpenSplit never asks for a password. Every feature is free.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted, textAlign = TextAlign.Center)
+            // The same footer as the web: a plain line, then the links.
+            val uriHandler = LocalUriHandler.current
+            Text("Free and open source", style = MaterialTheme.typography.bodySmall, color = Zinc500, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.clickable(role = Role.Button) { uriHandler.openUri(BuildConfig.REPOSITORY_URL) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_github_outline), contentDescription = null, tint = Zinc500, modifier = Modifier.size(14.dp))
+                    Text("GitHub", style = MaterialTheme.typography.bodySmall, color = Zinc500)
+                }
+                Text("·", style = MaterialTheme.typography.bodySmall, color = Zinc500)
+                Text("Terms", style = MaterialTheme.typography.bodySmall, color = Zinc500, modifier = Modifier.clickable(role = Role.Button) { uriHandler.openUri("https://opensplit.io/terms") })
+                Text("·", style = MaterialTheme.typography.bodySmall, color = Zinc500)
+                Text("Privacy", style = MaterialTheme.typography.bodySmall, color = Zinc500, modifier = Modifier.clickable(role = Role.Button) { uriHandler.openUri("https://opensplit.io/privacy") })
+            }
             Spacer(Modifier.height(32.dp))
         }
     }

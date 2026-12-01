@@ -142,10 +142,25 @@ struct SignInView: View {
                     .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
                 }
 
-                Text("\(Brand.name) never asks for a password. Every feature is free.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                // The same footer as the web: a plain line, then the links.
+                VStack(spacing: 6) {
+                    Text("Free and open source")
+                    HStack(spacing: 8) {
+                        Link(destination: URL(string: Brand.repository)!) {
+                            HStack(spacing: 4) {
+                                Image("GitHubOutline").renderingMode(.template).resizable().frame(width: 13, height: 13)
+                                Text("GitHub")
+                            }
+                        }
+                        Text("·").accessibilityHidden(true)
+                        Link("Terms", destination: URL(string: "\(Brand.webURL)/terms")!)
+                        Text("·").accessibilityHidden(true)
+                        Link("Privacy", destination: URL(string: "\(Brand.webURL)/privacy")!)
+                    }
+                    .tint(Zinc.z500)
+                }
+                .font(.caption)
+                .foregroundStyle(Zinc.z500)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 32)

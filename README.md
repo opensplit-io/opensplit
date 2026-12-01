@@ -1,6 +1,6 @@
 # OpenSplit
 
-> Split expenses with friends. Every feature, free forever.
+> Split expenses with friends. 100% free forever.
 
 OpenSplit is a free, open-source app for sharing bills with friends, housemates, partners and travel groups. It does everything Splitwise does — including every Splitwise Pro feature — with **no daily expense limit, no ads and no paywall**.
 

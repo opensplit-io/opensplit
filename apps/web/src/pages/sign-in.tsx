@@ -211,21 +211,23 @@ export function SignInPage() {
           )}
         </div>
 
-        <p className="mt-6 text-center text-xs leading-relaxed text-zinc-500">
-          {t('signin.noPasswords', 'No passwords, ever. Sign in with Apple, Google or a passkey saved on your device.')}
-          <br />
-          <a className="underline" href={brand.repository} target="_blank" rel="noreferrer">
-            {t('signin.openSource', 'Free and open source')}
-          </a>
-          {' · '}
-          <a className="underline" href="/terms">
-            {t('legal.terms', 'Terms')}
-          </a>
-          {' · '}
-          <a className="underline" href="/privacy">
-            {t('legal.privacy', 'Privacy')}
-          </a>
-        </p>
+        <footer className="mt-6 space-y-1.5 text-center text-xs text-zinc-500">
+          <p>{t('signin.openSource', 'Free and open source')}</p>
+          <p className="flex items-center justify-center gap-2">
+            <a className="inline-flex items-center gap-1 hover:text-zinc-300 hover:underline" href={brand.repository} target="_blank" rel="noreferrer">
+              <GitHubIcon />
+              GitHub
+            </a>
+            <span aria-hidden>·</span>
+            <a className="hover:text-zinc-300 hover:underline" href="/terms">
+              {t('legal.terms', 'Terms')}
+            </a>
+            <span aria-hidden>·</span>
+            <a className="hover:text-zinc-300 hover:underline" href="/privacy">
+              {t('legal.privacy', 'Privacy')}
+            </a>
+          </p>
+        </footer>
       </div>
     </div>
   );
@@ -480,6 +482,16 @@ function AppleLogo() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
       <path d="M16.37 12.6c-.03-2.65 2.17-3.93 2.27-3.99-1.24-1.81-3.16-2.06-3.84-2.09-1.63-.17-3.19.96-4.02.96-.83 0-2.1-.94-3.46-.91-1.78.03-3.42 1.04-4.34 2.63-1.85 3.2-.47 7.94 1.33 10.54.88 1.27 1.93 2.7 3.3 2.65 1.33-.05 1.83-.86 3.43-.86 1.6 0 2.05.86 3.45.83 1.43-.03 2.33-1.29 3.2-2.57 1.01-1.47 1.42-2.9 1.45-2.97-.03-.01-2.77-1.06-2.8-4.22zM13.73 4.82c.73-.89 1.22-2.12 1.09-3.35-1.05.04-2.33.7-3.08 1.59-.68.78-1.27 2.03-1.11 3.24 1.17.09 2.37-.6 3.1-1.48z" />
+    </svg>
+  );
+}
+
+/** The GitHub mark as a thin outline (the same drawing as the iOS and Android icons). */
+function GitHubIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
     </svg>
   );
 }
