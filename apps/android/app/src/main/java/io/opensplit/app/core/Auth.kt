@@ -65,9 +65,10 @@ object Auth {
         })
     }
 
-    /** Step 1 of a new account (or a lost passkey): an email code. */
-    suspend fun sendCode(email: String) {
-        Api.sendUnit("POST", "/api/auth/email/start", buildJsonObject { put("email", email) })
+    /** Step 1 of a new account (or a lost passkey): an email code. Returns seconds until another may be sent. */
+    suspend fun sendCode(email: String): Int {
+        val sent: JsonObject = Api.send("POST", "/api/auth/email/start", buildJsonObject { put("email", email) })
+        return (sent["resendIn"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 60
     }
 
     /** What a checked email code gives back: the passkey to create, and for whom. */
@@ -84,7 +85,7 @@ object Auth {
 
     /**
      * Step 2: check the code. It is used up here, and nobody is signed in yet.
-     * The passkey must follow within 5 minutes (the server's challenge lifetime).
+     * The passkey can then be tried as often as needed for 15 minutes.
      */
     suspend fun verifyCode(email: String, code: String): VerifiedCode {
         val start: JsonObject = Api.send("POST", "/api/auth/email/verify", buildJsonObject {

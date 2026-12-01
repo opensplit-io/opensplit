@@ -137,9 +137,11 @@ struct SignInView: View {
 }
 
 /// A new account (or a lost passkey), one question per step: the email, the
-/// code, then (new accounts only) a name. Then the phone saves a passkey.
+/// code, then the passkey (new accounts give their name first). After a
+/// correct code the passkey can be tried as often as needed for 15 minutes:
+/// closing the passkey sheet just leaves the last step as it is.
 struct EmailSignUpView: View {
-    private enum Step { case email, code, name }
+    private enum Step { case email, code, passkey }
 
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -150,7 +152,11 @@ struct EmailSignUpView: View {
     @State private var verified: Auth.VerifiedCode?
     @State private var busy = false
     @State private var error: String?
+    /// When another code may be sent (one a minute; the server says how long).
+    @State private var resendAt = Date.distantPast
     @FocusState private var focused: Bool
+
+    private var askName: Bool { verified?.needsName ?? true }
 
     var body: some View {
         Form {
@@ -171,11 +177,15 @@ struct EmailSignUpView: View {
                         .font(.title2.monospacedDigit())
                         .focused($focused)
                         .onChange(of: code) { _, value in code = String(value.filter(\.isNumber).prefix(6)) }
-                case .name:
-                    TextField("Your name", text: $name)
-                        .textContentType(.name)
-                        .focused($focused)
-                        .onSubmit { Task { await next() } }
+                case .passkey:
+                    if askName {
+                        TextField("Your name", text: $name)
+                            .textContentType(.name)
+                            .focused($focused)
+                            .onSubmit { Task { await next() } }
+                    } else {
+                        Label("Your email is confirmed", systemImage: "checkmark.seal.fill")
+                    }
                 }
             } header: {
                 Text(header)
@@ -190,16 +200,31 @@ struct EmailSignUpView: View {
                     .disabled(busy || !canContinue)
                 if busy { ProgressView() }
                 if step == .code {
-                    Button("Send a new code") { Task { await resend() } }.disabled(busy)
+                    // A countdown while a new code cannot be sent yet.
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let wait = Int(ceil(resendAt.timeIntervalSince(context.date)))
+                        if wait > 0 {
+                            Text("You can ask for a new code in \(wait / 60):\(String(format: "%02d", wait % 60))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        } else {
+                            Button("Send a new code") { Task { await resend() } }.disabled(busy)
+                        }
+                    }
+                }
+            } footer: {
+                if step == .passkey {
+                    Text("Your phone asks where to save the passkey. Closed it by mistake? Just tap \"Create passkey\" again.")
                 }
             }
         }
-        .navigationTitle(step == .name ? "Your name" : "Create an account")
+        .navigationTitle(step == .passkey && askName ? "Your name" : "Create an account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             if step == .code {
-                // Back to the email, to fix a typo. (From the name step the code is used up, so Cancel starts over.)
+                // Back to the email, to fix a typo. (From the passkey step the code is used up, so Cancel starts over.)
                 ToolbarItem(placement: .topBarLeading) { Button("Back") { go(.email) } }
             }
         }
@@ -210,7 +235,7 @@ struct EmailSignUpView: View {
         switch step {
         case .email: "Email"
         case .code: "Check your email"
-        case .name: "What should we call you?"
+        case .passkey: askName ? "What's your name?" : "Save a new passkey"
         }
     }
 
@@ -218,7 +243,10 @@ struct EmailSignUpView: View {
         switch step {
         case .email: "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps."
         case .code: "We sent a code to \(email.trimmed). It works for 10 minutes."
-        case .name: "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for \(Brand.name): no password."
+        case .passkey:
+            askName
+                ? "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for \(Brand.name): no password."
+                : "Save a passkey on this phone to get back into your account."
         }
     }
 
@@ -226,7 +254,7 @@ struct EmailSignUpView: View {
         switch step {
         case .email: "Send code"
         case .code: "Continue"
-        case .name: "Create passkey"
+        case .passkey: "Create passkey"
         }
     }
 
@@ -234,7 +262,7 @@ struct EmailSignUpView: View {
         switch step {
         case .email: !email.trimmed.isEmpty
         case .code: code.count == 6
-        case .name: !name.trimmed.isEmpty
+        case .passkey: !askName || !name.trimmed.isEmpty
         }
     }
 
@@ -252,22 +280,26 @@ struct EmailSignUpView: View {
         do {
             switch step {
             case .email:
-                try await Auth.sendCode(email: email.trimmed)
+                do {
+                    let wait = try await Auth.sendCode(email: email.trimmed)
+                    resendAt = .now.addingTimeInterval(Double(wait))
+                } catch let error as APIError where error.code == "code_cooldown" {
+                    // A code went to this address less than a minute ago: it still works, so go and enter it.
+                    resendAt = .now.addingTimeInterval(Double(error.retryAfter ?? 60))
+                }
                 code = ""
                 go(.code)
             case .code:
                 let result = try await Auth.verifyCode(email: email.trimmed, code: code)
-                if result.needsName {
-                    verified = result
-                    if name.trimmed.isEmpty { name = result.suggestedName ?? "" }
-                    go(.name)
-                } else {
-                    // Someone who already has an account just makes a new passkey: no name to ask.
-                    try await finish(result, name: nil)
-                }
-            case .name:
+                verified = result
+                if name.trimmed.isEmpty { name = result.suggestedName ?? "" }
+                go(.passkey)
+                // Someone who already has an account has no name to give: open the passkey sheet now.
+                // If they close it, this step stays, with the button to try again.
+                if !result.needsName { try await finish(result, name: nil) }
+            case .passkey:
                 guard let verified else { return go(.email) }
-                try await finish(verified, name: name.trimmed)
+                try await finish(verified, name: askName ? name.trimmed : nil)
             }
         } catch {
             if !isCancellation(error) { self.error = ErrorText.message(for: error) }
@@ -285,9 +317,13 @@ struct EmailSignUpView: View {
         error = nil
         defer { busy = false }
         do {
-            try await Auth.sendCode(email: email.trimmed)
+            let wait = try await Auth.sendCode(email: email.trimmed)
+            resendAt = .now.addingTimeInterval(Double(wait))
             code = ""
             app.show("New code sent")
+        } catch let error as APIError {
+            if let wait = error.retryAfter { resendAt = .now.addingTimeInterval(Double(wait)) }
+            self.error = ErrorText.message(for: error)
         } catch {
             self.error = ErrorText.message(for: error)
         }

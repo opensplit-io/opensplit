@@ -4,6 +4,8 @@ import Foundation
 struct APIError: Error, LocalizedError, Equatable {
     let status: Int
     let code: String
+    /// Rate limits: seconds until the request may be tried again (Retry-After).
+    var retryAfter: Int? = nil
 
     var errorDescription: String? { ErrorText.message(code: code, status: status) }
     /// No connection (or the server could not be reached at all).
@@ -61,7 +63,8 @@ final class APIClient: @unchecked Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let code = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? (status >= 500 ? "server_error" : "bad_request")
-            throw APIError(status: status, code: code)
+            let retryAfter = ((response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")).flatMap { Int($0) }
+            throw APIError(status: status, code: code, retryAfter: retryAfter)
         }
         let isJSON = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type")?.contains("json") ?? false
         if method == "GET" && isJSON { saveCache(path, data) }

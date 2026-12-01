@@ -28,7 +28,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** An error from the API, with the same codes the web app shows text for. */
-class ApiError(val status: Int, val code: String) : Exception(code) {
+class ApiError(val status: Int, val code: String, val retryAfter: Int? = null) : Exception(code) {
     /** No connection (or the server could not be reached at all). */
     val isOffline: Boolean get() = status == 0
     val isUnauthorized: Boolean get() = status == 401
@@ -77,7 +77,8 @@ object Api {
                 if (!r.isSuccessful) {
                     val code = runCatching { AppJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
                         ?: if (r.code >= 500) "server_error" else "bad_request"
-                    throw ApiError(r.code, code)
+                    // Rate limits say how long to wait, so the app can count down.
+                    throw ApiError(r.code, code, r.header("Retry-After")?.toIntOrNull())
                 }
                 if (method == "GET" && r.header("Content-Type")?.contains("json") == true) saveCache(path, text)
                 text

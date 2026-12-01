@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.opensplit.app.R
+import io.opensplit.app.core.ApiError
 import io.opensplit.app.core.AppState
 import io.opensplit.app.core.Auth
 import io.opensplit.app.core.ErrorText
@@ -58,6 +59,7 @@ import io.opensplit.app.ui.GhostButton
 import io.opensplit.app.ui.Palette
 import io.opensplit.app.ui.SheetScaffold
 import io.opensplit.app.ui.findActivity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The banana glow from the icon's tile, behind the sign-in screen. */
@@ -150,11 +152,13 @@ fun SignInScreen(app: AppState) {
     }
 }
 
-private enum class SignUpStep { Email, Code, Name }
+private enum class SignUpStep { Email, Code, Passkey }
 
 /**
  * A new account (or a lost passkey), one question per step: the email, the
- * code, then (new accounts only) a name. Then the phone saves a passkey.
+ * code, then the passkey (new accounts give their name first). After a correct
+ * code the passkey can be tried as often as needed for 15 minutes: closing the
+ * passkey sheet just leaves the last step as it is.
  */
 @Composable
 private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
@@ -167,11 +171,25 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
     var verified by remember { mutableStateOf<Auth.VerifiedCode?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // When another code may be sent (one a minute; the server says how long), and the seconds left.
+    var resendAt by remember { mutableStateOf(0L) }
+    var resendIn by remember { mutableStateOf(0) }
+    LaunchedEffect(resendAt) {
+        while (true) {
+            resendIn = ((resendAt - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
+            if (resendIn == 0) break
+            delay(1000)
+        }
+    }
+    fun startCooldown(seconds: Int) {
+        resendAt = System.currentTimeMillis() + seconds * 1000L
+    }
+    val askName = verified?.needsName ?: true
 
     val canContinue = when (step) {
         SignUpStep.Email -> email.isNotBlank()
         SignUpStep.Code -> code.length == 6
-        SignUpStep.Name -> name.isNotBlank()
+        SignUpStep.Passkey -> !askName || name.isNotBlank()
     }
 
     fun go(next: SignUpStep) {
@@ -193,22 +211,26 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
             try {
                 when (step) {
                     SignUpStep.Email -> {
-                        Auth.sendCode(email.trim())
+                        try {
+                            startCooldown(Auth.sendCode(email.trim()))
+                        } catch (e: ApiError) {
+                            // A code went to this address less than a minute ago: it still works, so go and enter it.
+                            if (e.code != "code_cooldown") throw e
+                            startCooldown(e.retryAfter ?: 60)
+                        }
                         code = ""
                         go(SignUpStep.Code)
                     }
                     SignUpStep.Code -> {
                         val result = Auth.verifyCode(email.trim(), code)
-                        if (result.needsName) {
-                            verified = result
-                            if (name.isBlank()) name = result.suggestedName.orEmpty()
-                            go(SignUpStep.Name)
-                        } else {
-                            // Someone who already has an account just makes a new passkey: no name to ask.
-                            finish(result, null)
-                        }
+                        verified = result
+                        if (name.isBlank()) name = result.suggestedName.orEmpty()
+                        go(SignUpStep.Passkey)
+                        // Someone who already has an account has no name to give: open the passkey sheet now.
+                        // If they close it, this step stays, with the button to try again.
+                        if (!result.needsName) finish(result, null)
                     }
-                    SignUpStep.Name -> verified?.let { finish(it, name.trim()) } ?: go(SignUpStep.Email)
+                    SignUpStep.Passkey -> verified?.let { finish(it, if (askName) name.trim() else null) } ?: go(SignUpStep.Email)
                 }
             } catch (e: Throwable) {
                 if (!Auth.isCancellation(e)) error = ErrorText.message(e)
@@ -223,10 +245,11 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
         error = null
         scope.launch {
             try {
-                Auth.sendCode(email.trim())
+                startCooldown(Auth.sendCode(email.trim()))
                 code = ""
                 app.show("New code sent")
             } catch (e: Throwable) {
+                (e as? ApiError)?.retryAfter?.let { startCooldown(it) }
                 error = ErrorText.message(e)
             } finally {
                 busy = false
@@ -235,12 +258,12 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
     }
 
     SheetScaffold(
-        title = if (step == SignUpStep.Name) "Your name" else "Create an account",
+        title = if (step == SignUpStep.Passkey && askName) "Your name" else "Create an account",
         onClose = onClose,
         confirm = when (step) {
             SignUpStep.Email -> "Send code"
             SignUpStep.Code -> "Continue"
-            SignUpStep.Name -> "Create passkey"
+            SignUpStep.Passkey -> "Create passkey"
         },
         confirmEnabled = !busy && canContinue,
         busy = busy,
@@ -250,7 +273,7 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
             when (step) {
                 SignUpStep.Email -> "Your email"
                 SignUpStep.Code -> "Check your email"
-                SignUpStep.Name -> "What should we call you?"
+                SignUpStep.Passkey -> if (askName) "What's your name?" else "Save a new passkey"
             },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -264,24 +287,42 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
                 keyboard = KeyboardType.NumberPassword,
                 textStyle = MaterialTheme.typography.headlineSmall,
             )
-            SignUpStep.Name -> Field(name, { name = it }, "Your name")
+            SignUpStep.Passkey -> if (askName) Field(name, { name = it }, "Your name")
         }
         Text(
             when (step) {
                 SignUpStep.Email -> "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps."
                 SignUpStep.Code -> "We sent a code to ${email.trim()}. It works for 10 minutes."
-                SignUpStep.Name -> "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for OpenSplit: no password."
+                SignUpStep.Passkey ->
+                    if (askName) "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for OpenSplit: no password."
+                    else "Your email is confirmed. Save a passkey on this phone to get back into your account."
             },
             style = MaterialTheme.typography.bodySmall,
             color = Palette.Muted,
         )
         ErrorNote(error)
         if (step == SignUpStep.Code) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Back to the email, to fix a typo. (From the name step the code is used up, so Close starts over.)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Back to the email, to fix a typo. (From the passkey step the code is used up, so Close starts over.)
                 TextButton(onClick = { go(SignUpStep.Email) }, enabled = !busy) { Text("Change email", color = Palette.Muted) }
-                TextButton(onClick = ::resend, enabled = !busy) { Text("Send a new code", color = Palette.Banana) }
+                if (resendIn > 0) {
+                    Text(
+                        "New code in ${resendIn / 60}:${(resendIn % 60).toString().padStart(2, '0')}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.Muted,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                } else {
+                    TextButton(onClick = ::resend, enabled = !busy) { Text("Send a new code", color = Palette.Banana) }
+                }
             }
+        }
+        if (step == SignUpStep.Passkey) {
+            Text(
+                "Your phone asks where to save the passkey. Closed it by mistake? Just tap \"Create passkey\" again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Muted,
+            )
         }
     }
 }

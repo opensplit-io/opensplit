@@ -211,9 +211,13 @@ enum Auth {
         )
     }
 
-    /// Step 1 of a new account (or a lost passkey): an email code.
-    static func sendCode(email: String) async throws {
-        try await api.send("POST", "/api/auth/email/start", json: ["email": .string(email)])
+    private struct CodeSent: Decodable { let resendIn: Int? }
+
+    /// Step 1 of a new account (or a lost passkey): an email code. Returns seconds until another may be sent.
+    @discardableResult
+    static func sendCode(email: String) async throws -> Int {
+        let sent = try await api.send("POST", "/api/auth/email/start", json: ["email": .string(email)], as: CodeSent.self)
+        return sent.resendIn ?? 60
     }
 
     /// What a checked email code gives back: the passkey to create, and for whom.
@@ -246,7 +250,7 @@ enum Auth {
     }
 
     /// Step 2: check the code. It is used up here, and nobody is signed in yet.
-    /// The passkey must follow within 5 minutes (the server's challenge lifetime).
+    /// The passkey can then be tried as often as needed for 15 minutes.
     static func verifyCode(email: String, code: String) async throws -> VerifiedCode {
         try await api.send("POST", "/api/auth/email/verify", json: ["email": .string(email), "code": .string(code)], as: VerifiedCode.self)
     }
