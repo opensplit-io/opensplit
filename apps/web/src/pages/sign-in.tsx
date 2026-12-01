@@ -6,10 +6,15 @@ import { Button, ErrorNote, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
 import { codeMessage, messageFor } from '../lib/errors';
 import { useT } from '../lib/i18n';
-import { browserSupportsWebAuthn, createPasskeyWithCode, sendCode, signInWithPasskey, wasCancelled } from '../lib/passkey';
+import { browserSupportsWebAuthn, finishPasskey, sendCode, signInWithPasskey, verifyCode, wasCancelled, type VerifiedCode } from '../lib/passkey';
 import { queryClient, useProviders } from '../lib/query';
 
-type Step = { kind: 'start' } | { kind: 'email'; recovery: boolean } | { kind: 'code'; email: string; recovery: boolean };
+type Step =
+  | { kind: 'start' }
+  | { kind: 'email'; recovery: boolean }
+  | { kind: 'code'; email: string; recovery: boolean }
+  // New accounts only: the code is checked, now ask for a name, then make the passkey.
+  | { kind: 'name'; email: string; verified: VerifiedCode };
 
 /** Where to go after sign-in. Only same-site paths, never a full URL. */
 function nextPath(raw: unknown): string {
@@ -81,7 +86,8 @@ export function SignInPage() {
                 </Button>
               )}
               {passkeysWork && (
-                <Button variant="secondary" size="lg" className="w-full" icon={<Mail className="size-5" />} onClick={() => setStep({ kind: 'email', recovery: false })}>
+                // Set apart from the three sign-in buttons above: this one starts a new account.
+                <Button variant="secondary" size="lg" className="mt-6 w-full" icon={<Mail className="size-5" />} onClick={() => setStep({ kind: 'email', recovery: false })}>
                   {t('signin.create', 'New here? Create a passkey')}
                 </Button>
               )}
@@ -133,9 +139,34 @@ export function SignInPage() {
                 setStep({ kind: 'email', recovery: step.recovery });
               }}
               onResend={() => run('send', () => sendCode(step.email))}
-              onSubmit={(code, name) =>
+              onSubmit={(code) =>
                 run('code', async () => {
-                  await createPasskeyWithCode(step.email, code, name);
+                  const verified = await verifyCode(step.email, code);
+                  // Someone who already has an account just makes a new passkey: no name to ask.
+                  if (verified.mode === 'recovery') {
+                    await finishPasskey(verified);
+                    await done();
+                  } else {
+                    setStep({ kind: 'name', email: step.email, verified });
+                  }
+                })
+              }
+            />
+          )}
+
+          {step.kind === 'name' && (
+            <NameStep
+              initialName={step.verified.suggestedName ?? ''}
+              busy={busy === 'name'}
+              error={error}
+              onBack={() => {
+                // The code is used up: start again from the email step.
+                setError(null);
+                setStep({ kind: 'email', recovery: false });
+              }}
+              onSubmit={(name) =>
+                run('name', async () => {
+                  await finishPasskey(step.verified, name);
                   await done();
                 })
               }
@@ -235,14 +266,13 @@ function CodeStep({
   error: string | null;
   onBack: () => void;
   onResend: () => void;
-  onSubmit: (code: string, name: string | undefined) => void;
+  onSubmit: (code: string) => void;
 }) {
   const t = useT();
   const [code, setCode] = useState('');
-  const [name, setName] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit(code.replace(/\D/g, ''), recovery ? undefined : name.trim() || undefined);
+    onSubmit(code.replace(/\D/g, ''));
   };
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -267,18 +297,63 @@ function CodeStep({
           />
         )}
       </Field>
-      {!recovery && (
-        <Field label={t('signin.name', 'Your name')} hint={t('signin.nameHint', 'Friends see this name. You can change it later.')}>
-          {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('signin.namePlaceholder', 'Alex Kim')} />}
-        </Field>
-      )}
       <ErrorNote>{error}</ErrorNote>
       <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={code.replace(/\D/g, '').length !== 6}>
-        {t('signin.makePasskey', 'Create passkey and continue')}
+        {/* Recovery goes straight to the passkey; a new account asks for a name first. */}
+        {recovery ? t('signin.makePasskey', 'Create passkey and continue') : t('signin.verifyCode', 'Continue')}
       </Button>
       <button type="button" onClick={onResend} className="w-full text-center text-xs text-zinc-500 hover:underline">
         {t('signin.resend', 'Send a new code')}
       </button>
+    </form>
+  );
+}
+
+/** New accounts: the email is confirmed; ask for a name, then create the passkey. */
+function NameStep({
+  initialName,
+  busy,
+  error,
+  onBack,
+  onSubmit,
+}: {
+  initialName: string;
+  busy: boolean;
+  error: string | null;
+  onBack: () => void;
+  onSubmit: (name: string) => void;
+}) {
+  const t = useT();
+  const [name, setName] = useState(initialName);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim()) onSubmit(name.trim());
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <BackLink onClick={onBack} />
+      <div>
+        <h2 className="text-lg font-semibold">{t('signin.nameTitle', 'What should we call you?')}</h2>
+        <p className="mt-1 text-sm text-zinc-500">{t('signin.nameBody', 'Your email is confirmed. Friends see this name on shared expenses. You can change it later.')}</p>
+      </div>
+      <Field label={t('signin.name', 'Your name')}>
+        {(id) => (
+          <Input
+            id={id}
+            autoComplete="name"
+            required
+            autoFocus
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('signin.namePlaceholder', 'Alex Kim')}
+          />
+        )}
+      </Field>
+      <ErrorNote>{error}</ErrorNote>
+      <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={!name.trim()}>
+        {t('signin.makePasskey', 'Create passkey and continue')}
+      </Button>
     </form>
   );
 }

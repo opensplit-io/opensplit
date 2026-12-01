@@ -13,6 +13,10 @@ test('sign up with an email code and a passkey, sign out, sign back in with the 
 
   await expect(page.getByText('Check your email')).toBeVisible();
   await page.getByLabel('Code').fill(await latestCode(page.request, email));
+  // The name is asked on its own step, after the code is accepted.
+  await expect(page.getByLabel('Your name')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   await page.getByLabel('Your name').fill('Pat Tester');
   await page.getByRole('button', { name: 'Create passkey and continue' }).click();
 
@@ -40,6 +44,8 @@ test('a wrong code is refused', async ({ page }) => {
   await page.getByRole('button', { name: 'Email me a code' }).click();
   const code = await latestCode(page.request, email);
   await page.getByLabel('Code').fill(code === '000000' ? '111111' : '000000');
-  await page.getByRole('button', { name: 'Create passkey and continue' }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  // A wrong code is caught on the code step, before the name is asked.
   await expect(page.getByRole('alert')).toContainText('wrong or has expired');
+  await expect(page.getByLabel('Your name')).toHaveCount(0);
 });

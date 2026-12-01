@@ -83,6 +83,21 @@ describe('passkey sign-up (email code confirms, passkey signs in)', () => {
     expect((await json<Me>(me)).id).toBe(user.id);
   });
 
+  it('takes the name after the code: accountName on passkey registration wins', async () => {
+    const email = uniqueEmail('later');
+    const code = await requestCode(email);
+    const verify = await call('/api/auth/email/verify', { json: { email, code } });
+    const body = await json<{ mode: string; challengeId: string; suggestedName: string | null; options: { challenge: string; user: { id: string } } }>(verify);
+    expect(body.mode).toBe('new');
+    expect(body.suggestedName).toBeNull();
+    const passkey = await SoftPasskey.create(ORIGIN, 'localhost');
+    const response = await call('/api/auth/passkey/register/verify', {
+      json: { challengeId: body.challengeId, response: await passkey.register(body.options), session: 'cookie', accountName: '  Lee   Park ' },
+    });
+    expect(response.status).toBe(200);
+    expect((await json<{ user: Me }>(response)).user.name).toBe('Lee Park');
+  });
+
   it('a correct email code alone does not sign anyone in', async () => {
     const email = uniqueEmail('codeonly');
     const code = await requestCode(email);

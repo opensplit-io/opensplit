@@ -35,18 +35,31 @@ export async function sendCode(email: string, turnstileToken?: string): Promise<
 
 export type CodeMode = 'new' | 'claim' | 'recovery';
 
-/** Step 2: check the code, then create the passkey and sign in. */
-export async function createPasskeyWithCode(email: string, code: string, name: string | undefined): Promise<{ user: Me; mode: CodeMode }> {
-  const { mode, challengeId, options } = await api<{
-    mode: CodeMode;
-    challengeId: string;
-    options: PublicKeyCredentialCreationOptionsJSON;
-  }>('/api/auth/email/verify', { json: { email, code, ...(name ? { name } : {}) } });
-  const response = await startRegistration({ optionsJSON: options });
+/** What a checked code gives back: the passkey to create, and for whom. */
+export interface VerifiedCode {
+  mode: CodeMode;
+  challengeId: string;
+  options: PublicKeyCredentialCreationOptionsJSON;
+  /** A claimed placeholder's current name, to prefill the name step. */
+  suggestedName: string | null;
+}
+
+/**
+ * Step 2: check the code. It is used up here, and nobody is signed in yet.
+ * The passkey must be created within 5 minutes (the server's challenge lifetime).
+ */
+export async function verifyCode(email: string, code: string): Promise<VerifiedCode> {
+  const result = await api<VerifiedCode>('/api/auth/email/verify', { json: { email, code } });
+  return { ...result, suggestedName: result.suggestedName ?? null };
+}
+
+/** Step 3: create the passkey and sign in. `accountName` is for new accounts and claims. */
+export async function finishPasskey(verified: VerifiedCode, accountName?: string): Promise<Me> {
+  const response = await startRegistration({ optionsJSON: verified.options });
   const result = await api<{ user: Me }>('/api/auth/passkey/register/verify', {
-    json: { challengeId, response, session: 'cookie', name: deviceLabel() },
+    json: { challengeId: verified.challengeId, response, session: 'cookie', name: deviceLabel(), ...(accountName ? { accountName } : {}) },
   });
-  return { user: result.user, mode };
+  return result.user;
 }
 
 /** A signed-in person adds one more passkey (another device or password manager). */

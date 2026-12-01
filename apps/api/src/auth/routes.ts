@@ -131,7 +131,9 @@ auth.post('/email/verify', async (c) => {
     };
   }
   const { challengeId, options } = await startRegistration(db, relyingParty(c), target);
-  return c.json({ mode, challengeId, options });
+  // A claimed placeholder already has the name a friend typed: offer it to prefill
+  // the name step. The caller has just proved they own this address.
+  return c.json({ mode, challengeId, options, suggestedName: mode === 'claim' ? user!.name : null });
 });
 
 /** A signed-in user adds another passkey (another device or password manager). */
@@ -155,12 +157,20 @@ auth.post('/passkey/register/verify', async (c) => {
     z.object({
       challengeId: z.string().max(64),
       response: z.unknown(),
+      /** The passkey's label ("Chrome on macOS"). */
       name: z.string().max(80).optional(),
+      /**
+       * New accounts and placeholder claims: the person's name, when the app asks
+       * for it after the code step instead of with it. Wins over the name sent
+       * to /email/verify. Ignored for recovery and for signed-in users.
+       */
+      accountName: z.string().max(200).optional(),
       session: sessionKind,
     }),
   );
   const db = c.var.db;
   const challenge = await takeChallenge(db, body.challengeId, 'register');
+  const accountName = cleanName(body.accountName) ?? challenge.pendingName;
 
   if (challenge.source === 'session') {
     if (!c.var.userId || c.var.userId !== challenge.userId) throw new HTTPException(401, { message: 'unauthorized' });
@@ -194,7 +204,7 @@ auth.post('/passkey/register/verify', async (c) => {
         id: userId,
         email,
         emailVerified: true,
-        name: challenge.pendingName ?? nameFromEmail(email),
+        name: accountName ?? nameFromEmail(email),
         createdAt: now,
         updatedAt: now,
       }),
@@ -210,7 +220,7 @@ auth.post('/passkey/register/verify', async (c) => {
           .set({
             isPlaceholder: false,
             emailVerified: true,
-            ...(challenge.pendingName ? { name: challenge.pendingName } : {}),
+            ...(accountName ? { name: accountName } : {}),
             updatedAt: now,
           })
           .where(eq(schema.users.id, userId)),
