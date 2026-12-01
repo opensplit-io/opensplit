@@ -105,8 +105,20 @@ enum Auth {
 
     // MARK: Apple
 
-    /// Apple's own button runs the sheet; it sets `request.nonce = sha256Hex(start.nonce)`
-    /// from a start fetched in advance. This sends the result to the server.
+    /// Sign in with Apple from our own button (drawn like the web's: white,
+    /// Apple logo, "Continue with Apple", as Apple's guidelines allow).
+    static func signInWithApple() async throws -> SessionResponse {
+        let start = try await nativeStart("apple")
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.fullName, .email]
+        // The server checks that Apple's token carries sha256(nonce).
+        request.nonce = sha256Hex(start.nonce)
+        let runner = AuthorizationRunner()
+        let authorization = try await runner.run([request])
+        return try await finishApple(start: start, authorization: authorization)
+    }
+
+    /// Sends a finished Apple sign-in to the server.
     static func finishApple(start: NativeStart, authorization: ASAuthorization) async throws -> SessionResponse {
         guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
               let tokenData = credential.identityToken,

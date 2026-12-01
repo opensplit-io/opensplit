@@ -30,6 +30,27 @@ final class ReceiptFlowUITests: XCTestCase {
         }
     }
 
+    /// The sign-in card: Apple, Google and passkey buttons drawn like the web's.
+    /// Needs a signed-out app (`xcrun simctl keychain <udid> reset`).
+    func testSignInButtonsMatchWeb() throws {
+        // The notification prompt is a system alert: dismiss it so it does not cover the card.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let dontAllow = springboard.buttons["Don’t Allow"]
+        if dontAllow.waitForExistence(timeout: 5) { dontAllow.tap() }
+
+        let apple = app.buttons["Continue with Apple"]
+        let passkey = app.buttons["Sign in with a passkey"]
+        let create = app.buttons["New here? Create a passkey"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 10), "signed out, sign-in card shown")
+        XCTAssertTrue(passkey.exists && create.exists)
+        shot("sign-in")
+        // Web: every sign-in button is 48 tall and full width.
+        for button in [apple, passkey, create] {
+            XCTAssertEqual(button.frame.height, 48, accuracy: 1, "\(button.label) height")
+            XCTAssertEqual(button.frame.width, apple.frame.width, accuracy: 1, "\(button.label) width")
+        }
+    }
+
     /// "Settle up" and "Split a receipt" sit side by side at the same size.
     func testGroupHeaderButtonsMatch() throws {
         let demo = app.buttons["Demo sign-in"]

@@ -19,9 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +77,43 @@ fun Modifier.bananaGlow(): Modifier = drawBehind {
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, glow.copy(alpha = 0.05f), glow.copy(alpha = 0.16f)), startY = size.height * 0.72f, endY = size.height))
 }
 
+// The web's zinc greys (Tailwind), so the sign-in card matches opensplit.io.
+private val Zinc100 = Color(0xFFF4F4F5)
+private val Zinc500 = Color(0xFF71717A)
+private val Zinc700 = Color(0xFF3F3F46)
+private val Zinc900 = Color(0xFF18181B)
+
+private enum class AuthKind { Outline, Primary }
+
+/** A sign-in button drawn like the web's: 48 dp tall, 12 dp corners. */
+@Composable
+private fun AuthButton(
+    text: String,
+    onClick: () -> Unit,
+    kind: AuthKind,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val primary = kind == AuthKind.Primary
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clip(shape)
+            .background(if (primary) Palette.Banana else Zinc900)
+            .then(if (primary) Modifier else Modifier.border(1.dp, Zinc700, shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Text(text, color = if (primary) Color.Black else Zinc100, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+    }
+}
+
 /** Sign in with Google or a passkey. There is no password field. */
 @Composable
 fun SignInScreen(app: AppState) {
@@ -116,20 +159,33 @@ fun SignInScreen(app: AppState) {
             Text("Split expenses with friends. Every feature, free forever.", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(40.dp))
 
+            // The same card and buttons as the web sign-in page.
             Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF141416).copy(alpha = 0.85f)).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Zinc900.copy(alpha = 0.7f))
+                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(24.dp))
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (providers?.google != false) {
-                    GhostButton("Continue with Google", { run { Auth.google(context.findActivity()) } }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Login, enabled = !busy)
+                    AuthButton("Continue with Google", { run { Auth.google(context.findActivity()) } }, AuthKind.Outline, enabled = !busy) {
+                        Image(painterResource(R.drawable.ic_google_logo), contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
                 }
-                BananaButton("Sign in with a passkey", { run { Auth.passkey(context.findActivity()) } }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Key, enabled = !busy)
+                AuthButton("Sign in with a passkey", { run { Auth.passkey(context.findActivity()) } }, AuthKind.Primary, enabled = !busy) {
+                    Icon(Icons.Rounded.Key, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                }
                 // Set apart from the sign-in buttons above: this one starts a new account.
-                TextButton(onClick = { showEmail = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Text("New here? Create an account with your email", color = Palette.Banana)
+                AuthButton("New here? Create a passkey", { showEmail = true }, AuthKind.Outline, modifier = Modifier.padding(top = 8.dp)) {
+                    Icon(Icons.Rounded.MailOutline, contentDescription = null, tint = Zinc100, modifier = Modifier.size(20.dp))
                 }
                 if (busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Palette.Banana, modifier = Modifier.size(24.dp)) }
                 ErrorNote(error)
+                TextButton(onClick = { showEmail = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Lost your passkey? Get back in with an email code", color = Zinc500, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                }
 
                 if (providers?.demo == true) {
                     Column(

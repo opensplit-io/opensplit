@@ -1,12 +1,56 @@
 import AuthenticationServices
 import SwiftUI
 
+/// The web's zinc greys (Tailwind), so the sign-in card matches opensplit.io.
+private enum Zinc {
+    /// #F4F4F5
+    static let z100 = Color(red: 0.957, green: 0.957, blue: 0.961)
+    /// #71717A
+    static let z500 = Color(red: 0.443, green: 0.443, blue: 0.478)
+    /// #3F3F46
+    static let z700 = Color(red: 0.247, green: 0.247, blue: 0.275)
+    /// #18181B
+    static let z900 = Color(red: 0.094, green: 0.094, blue: 0.106)
+}
+
+/// The sign-in buttons, drawn like the web's: 48 pt tall with 12 pt corners.
+private struct AuthButtonStyle: ButtonStyle {
+    enum Kind { case apple, outline, primary }
+    let kind: Kind
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        configuration.label
+            .font(.body.weight(.medium))
+            .foregroundStyle(foreground)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(background, in: shape)
+            .overlay { if kind == .outline { shape.strokeBorder(Zinc.z700, lineWidth: 1) } }
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .apple, .primary: .black
+        case .outline: Zinc.z100
+        }
+    }
+
+    private var background: Color {
+        switch kind {
+        case .apple: .white
+        case .primary: Theme.banana
+        case .outline: Zinc.z900
+        }
+    }
+}
+
 /// Sign in with Apple, Google or a passkey. There is no password field.
 struct SignInView: View {
     @Environment(AppState.self) private var app
-    @Environment(\.colorScheme) private var colorScheme
     @State private var providers: Providers?
-    @State private var appleStart: NativeStart?
     @State private var busy = false
     @State private var error: String?
     @State private var showEmail = false
@@ -30,46 +74,59 @@ struct SignInView: View {
                 }
                 .padding(.top, 48)
 
-                VStack(spacing: 12) {
-                    SignInWithAppleButton(.continue) { request in
-                        request.requestedScopes = [.fullName, .email]
-                        // The server checks that Apple's token carries sha256(nonce).
-                        request.nonce = appleStart.map { sha256Hex($0.nonce) }
-                    } onCompletion: { result in
-                        Task { await finishApple(result) }
+                // The same card and buttons as the web sign-in page.
+                VStack(spacing: 16) {
+                    Button { run { try await Auth.signInWithApple() } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "apple.logo").font(.system(size: 18, weight: .medium))
+                            Text("Continue with Apple")
+                        }
                     }
-                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                    .frame(height: 50)
-                    .disabled(appleStart == nil || busy)
-
-                    Button {
-                        run { try await Auth.signInWithGoogle() }
-                    } label: {
-                        Label("Continue with Google", systemImage: "globe")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(AuthButtonStyle(kind: .apple))
                     .disabled(busy)
 
-                    Button {
-                        run { try await Auth.signInWithPasskey() }
-                    } label: {
-                        Label("Sign in with a passkey", systemImage: "person.badge.key.fill")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                    Button { run { try await Auth.signInWithGoogle() } } label: {
+                        HStack(spacing: 8) {
+                            Image("GoogleLogo").renderingMode(.original).resizable().frame(width: 20, height: 20)
+                            Text("Continue with Google")
+                        }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(AuthButtonStyle(kind: .outline))
+                    .disabled(busy)
+
+                    Button { run { try await Auth.signInWithPasskey() } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "key.horizontal").font(.system(size: 17, weight: .medium))
+                            Text("Sign in with a passkey")
+                        }
+                    }
+                    .buttonStyle(AuthButtonStyle(kind: .primary))
                     .disabled(busy)
 
                     // Set apart from the three sign-in buttons above: this one starts a new account.
-                    Button("New here? Create an account with your email") { showEmail = true }
-                        .font(.footnote)
-                        .padding(.top, 16)
-                }
+                    Button { showEmail = true } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "envelope").font(.system(size: 17, weight: .medium))
+                            Text("New here? Create a passkey")
+                        }
+                    }
+                    .buttonStyle(AuthButtonStyle(kind: .outline))
+                    .padding(.top, 8)
 
-                if busy { ProgressView() }
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    if busy { ProgressView() }
+                    if let error {
+                        Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    }
+
+                    Button("Lost your passkey? Get back in with an email code") { showEmail = true }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .foregroundStyle(Zinc.z500)
+                        .multilineTextAlignment(.center)
                 }
+                .padding(24)
+                .background(Zinc.z900.opacity(0.7), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1))
 
                 if providers?.demo == true {
                     VStack(alignment: .leading, spacing: 8) {
@@ -101,7 +158,6 @@ struct SignInView: View {
 
     private func load() async {
         providers = try? await APIClient.shared.get("/api/auth/providers")
-        appleStart = try? await Auth.nativeStart("apple")
     }
 
     private func run(_ action: @escaping () async throws -> SessionResponse) {
@@ -114,24 +170,6 @@ struct SignInView: View {
             } catch {
                 if !isCancellation(error) { self.error = ErrorText.message(for: error) }
             }
-        }
-    }
-
-    private func finishApple(_ result: Result<ASAuthorization, Error>) async {
-        guard let start = appleStart else { return }
-        // A nonce works once; get a fresh one for the next try.
-        appleStart = try? await Auth.nativeStart("apple")
-        switch result {
-        case .success(let authorization):
-            busy = true
-            defer { busy = false }
-            do {
-                await app.signedIn(try await Auth.finishApple(start: start, authorization: authorization))
-            } catch {
-                self.error = ErrorText.message(for: error)
-            }
-        case .failure(let failure):
-            if !isCancellation(failure) { error = ErrorText.message(for: failure) }
         }
     }
 }
