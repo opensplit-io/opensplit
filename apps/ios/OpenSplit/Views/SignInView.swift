@@ -56,6 +56,11 @@ struct SignInView: View {
     @State private var showEmail = false
     @State private var demoName = "Demo"
 
+    /// iOS allows passkeys only for a domain in the app's associated domains
+    /// (webcredentials:opensplit.io). A build that talks to another server, such
+    /// as the dev server on a Mac, cannot use them.
+    private var passkeysHere: Bool { Auth.relyingParty == Brand.domain }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
@@ -94,35 +99,47 @@ struct SignInView: View {
                     .buttonStyle(AuthButtonStyle(kind: .outline))
                     .disabled(busy)
 
-                    Button { run { try await Auth.signInWithPasskey() } } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "key.horizontal").font(.system(size: 17, weight: .medium))
-                            Text("Sign in with a passkey")
+                    if passkeysHere {
+                        Button { run { try await Auth.signInWithPasskey() } } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "key.horizontal").font(.system(size: 17, weight: .medium))
+                                Text("Sign in with a passkey")
+                            }
                         }
-                    }
-                    .buttonStyle(AuthButtonStyle(kind: .primary))
-                    .disabled(busy)
+                        .buttonStyle(AuthButtonStyle(kind: .primary))
+                        .disabled(busy)
 
-                    // Set apart from the three sign-in buttons above: this one starts a new account.
-                    Button { showEmail = true } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "envelope").font(.system(size: 17, weight: .medium))
-                            Text("New here? Create a passkey")
+                        // Set apart from the three sign-in buttons above: this one starts a new account.
+                        Button { showEmail = true } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "envelope").font(.system(size: 17, weight: .medium))
+                                Text("New here? Create a passkey")
+                            }
                         }
+                        .buttonStyle(AuthButtonStyle(kind: .outline))
+                        .padding(.top, 8)
+                    } else {
+                        // Like the web's warning: iOS allows passkeys only on a domain linked to the app.
+                        Text("Passkeys only work in the \(Brand.domain) build of the app. This build talks to \(Auth.relyingParty).")
+                            .font(.footnote)
+                            .foregroundStyle(Color(red: 0.99, green: 0.83, blue: 0.30))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color(red: 0.16, green: 0.10, blue: 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .buttonStyle(AuthButtonStyle(kind: .outline))
-                    .padding(.top, 8)
 
                     if busy { ProgressView() }
                     if let error {
                         Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                     }
 
-                    Button("Lost your passkey? Get back in with an email code") { showEmail = true }
-                        .buttonStyle(.plain)
-                        .font(.caption)
-                        .foregroundStyle(Zinc.z500)
-                        .multilineTextAlignment(.center)
+                    if passkeysHere {
+                        Button("Lost your passkey? Get back in with an email code") { showEmail = true }
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .foregroundStyle(Zinc.z500)
+                            .multilineTextAlignment(.center)
+                    }
                 }
                 .padding(24)
                 .background(Zinc.z900.opacity(0.7), in: RoundedRectangle(cornerRadius: 24, style: .continuous))

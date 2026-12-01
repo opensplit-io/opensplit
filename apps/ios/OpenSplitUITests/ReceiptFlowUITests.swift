@@ -39,13 +39,17 @@ final class ReceiptFlowUITests: XCTestCase {
         if dontAllow.waitForExistence(timeout: 5) { dontAllow.tap() }
 
         let apple = app.buttons["Continue with Apple"]
-        let passkey = app.buttons["Sign in with a passkey"]
-        let create = app.buttons["New here? Create a passkey"]
+        let google = app.buttons["Continue with Google"]
         XCTAssertTrue(apple.waitForExistence(timeout: 10), "signed out, sign-in card shown")
-        XCTAssertTrue(passkey.exists && create.exists)
+        XCTAssertTrue(google.exists)
+        // A build that talks to a dev server cannot use passkeys (iOS links them to
+        // opensplit.io only): it shows a notice instead of the passkey buttons.
+        let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Passkeys only work'")).firstMatch
+        XCTAssertTrue(notice.exists, "passkey notice on a dev-server build")
+        XCTAssertFalse(app.buttons["Sign in with a passkey"].exists)
         shot("sign-in")
         // Web: every sign-in button is 48 tall and full width.
-        for button in [apple, passkey, create] {
+        for button in [apple, google] {
             XCTAssertEqual(button.frame.height, 48, accuracy: 1, "\(button.label) height")
             XCTAssertEqual(button.frame.width, apple.frame.width, accuracy: 1, "\(button.label) width")
         }
