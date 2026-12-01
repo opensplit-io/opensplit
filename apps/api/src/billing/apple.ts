@@ -3,7 +3,7 @@ import type { Env } from '../env';
 import { fromBase64url } from '../lib/ids';
 import { devToolsEnabled } from '../lib/origin';
 import { APPLE_ROOT_CA_G3_DER_B64 } from './apple-root';
-import { APPLE_PRO_PRODUCT, type StoreState } from './products';
+import { APPLE_PACK_PRODUCT, type StoreEnvironment } from './products';
 import { equalBytes, importCertKey, isSignedBy, parseCertificate, type Certificate } from './x509';
 
 /**
@@ -81,20 +81,14 @@ export async function verifyAppleJws<T>(jws: string, env: Env, now = Date.now())
 
 /** JWSTransactionDecodedPayload (the fields OpenSplit uses). */
 export interface AppleTransaction {
+  /** Unique per purchase of a consumable: the key for "count this pack once". */
   transactionId: string;
   originalTransactionId: string;
   bundleId: string;
   productId: string;
-  expiresDate?: number;
   revocationDate?: number;
   appAccountToken?: string;
   environment: string;
-}
-
-/** JWSRenewalInfoDecodedPayload (the fields OpenSplit uses). */
-export interface AppleRenewal {
-  gracePeriodExpiresDate?: number;
-  isInBillingRetryPeriod?: boolean;
 }
 
 /** ResponseBodyV2DecodedPayload. */
@@ -105,16 +99,13 @@ export interface AppleNotification {
     bundleId?: string;
     environment?: string;
     signedTransactionInfo?: string;
-    signedRenewalInfo?: string;
-    /** 1 active, 2 expired, 3 billing retry, 4 grace period, 5 revoked. */
-    status?: number;
   };
 }
 
-/** Is this our app and our product, from an environment this server accepts? */
+/** Is this our app and our pack, from an environment this server accepts? */
 export function checkAppleTransaction(env: Env, tx: AppleTransaction): void {
   if (tx.bundleId !== env.APPLE_BUNDLE_ID) throw new HTTPException(400, { message: 'wrong_app' });
-  if (tx.productId !== APPLE_PRO_PRODUCT) throw new HTTPException(400, { message: 'unknown_product' });
+  if (tx.productId !== APPLE_PACK_PRODUCT) throw new HTTPException(400, { message: 'unknown_product' });
   // App Review and TestFlight buy in the sandbox against the production server,
   // so both are accepted (and recorded). Xcode's local StoreKit testing is dev only.
   const local = tx.environment === 'Xcode' || tx.environment === 'LocalTesting';
@@ -123,21 +114,9 @@ export function checkAppleTransaction(env: Env, tx: AppleTransaction): void {
   }
 }
 
-const REVOKING_NOTIFICATIONS = new Set(['REFUND', 'REVOKE']);
-
-/** Turn a transaction (and the renewal info and notification, when there are any) into Pro status. */
-export function appleState(tx: AppleTransaction, renewal: AppleRenewal | null, notification: { type: string; status?: number } | null, now = Date.now()): StoreState {
-  const environment = tx.environment === 'Production' ? 'production' : 'sandbox';
-  const expires = tx.expiresDate ?? null;
-  const graceEnd = renewal?.gracePeriodExpiresDate && renewal.gracePeriodExpiresDate > now ? renewal.gracePeriodExpiresDate : null;
-  if (tx.revocationDate || (notification && REVOKING_NOTIFICATIONS.has(notification.type)) || notification?.status === 5) {
-    return { status: 'revoked', expiresAt: tx.revocationDate ?? now, environment };
-  }
-  if (notification?.status === 4 || (graceEnd && (expires ?? 0) <= now)) {
-    return { status: 'grace', expiresAt: graceEnd ?? expires, environment };
-  }
-  if (notification?.status === 2 || notification?.status === 3 || (expires !== null && expires <= now)) {
-    return { status: 'expired', expiresAt: expires, environment };
-  }
-  return { status: 'active', expiresAt: expires, environment };
+export function appleEnvironment(tx: AppleTransaction): StoreEnvironment {
+  return tx.environment === 'Production' ? 'production' : 'sandbox';
 }
+
+/** Apple sends these when it gives the money back. */
+export const APPLE_REFUND_NOTIFICATIONS = new Set(['REFUND', 'REVOKE']);

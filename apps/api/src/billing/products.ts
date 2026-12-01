@@ -1,21 +1,19 @@
 import { brand } from '@opensplit/brand';
 
-/** OpenSplit sells one thing: Pro, monthly. These are its ids on each store. */
-export const PRO_PRODUCT = 'pro_monthly';
-/** App Store Connect product id (an auto-renewable subscription). */
-export const APPLE_PRO_PRODUCT = `${brand.ios.bundleId}.pro.monthly`;
-/** Google Play subscription product id. */
-export const PLAY_PRO_PRODUCT = 'pro_monthly';
+/**
+ * OpenSplit sells one thing: a one-time pack of receipt credits. No
+ * subscription. These are its ids on each store.
+ */
+export const PACK_CREDITS = 100;
+/** The price shown before a store tells the app its own (local) price. */
+export const PACK_PRICE_LABEL = '$20';
+/** Free receipts for every new account, to try AI reading. */
+export const WELCOME_CREDITS = 3;
 
-export type EntitlementStatus = 'active' | 'grace' | 'expired' | 'revoked';
+/** App Store Connect product id (a consumable in-app purchase). */
+export const APPLE_PACK_PRODUCT = `${brand.ios.bundleId}.receipts100`;
+/** Google Play one-time (consumable) product id. */
+export const PLAY_PACK_PRODUCT = 'receipts_100';
+
+export type BillingSource = 'app_store' | 'play' | 'stripe';
 export type StoreEnvironment = 'sandbox' | 'production';
-
-/** What one store says about one subscription, before it is tied to a user. */
-export interface StoreState {
-  status: EntitlementStatus;
-  /** When Pro ends (ms). For "grace", the end of the grace period. */
-  expiresAt: number | null;
-  environment: StoreEnvironment;
-}
-
-export const DAY_MS = 24 * 60 * 60 * 1000;

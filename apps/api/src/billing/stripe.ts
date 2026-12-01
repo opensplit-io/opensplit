@@ -1,29 +1,37 @@
 import { HTTPException } from 'hono/http-exception';
 import type { Env } from '../env';
-import { DAY_MS, type EntitlementStatus, type StoreState } from './products';
 
 /**
- * Stripe for Pro on the web: Checkout for the first payment, the customer
- * portal to change the card or cancel, and webhooks to keep `entitlements`
- * current. Plain REST with fetch; the secret key never leaves the Worker.
+ * Stripe for the receipt pack on the web: a one-time Checkout payment, and
+ * webhooks that add the credits (checkout.session.completed) or take them back
+ * (charge.refunded). Plain REST with fetch; the secret key never leaves the
+ * Worker. STRIPE_PRICE_ID is a one-time $20 price.
  */
 
 const API = 'https://api.stripe.com/v1';
 
-export interface StripeSubscription {
+export interface StripeCheckoutSession {
   id: string;
-  customer: string;
-  status: string;
+  mode?: string;
+  payment_status?: string;
+  payment_intent?: string | null;
+  client_reference_id?: string | null;
+  customer?: string | null;
   livemode?: boolean;
   metadata?: Record<string, string>;
-  /** Older API versions. Newer ones put the period end on each item. */
-  current_period_end?: number;
-  items?: { data?: { current_period_end?: number }[] };
+}
+
+export interface StripeCharge {
+  id: string;
+  payment_intent?: string | null;
+  refunded?: boolean;
+  amount?: number;
+  amount_refunded?: number;
 }
 
 export const stripeConfigured = (env: Env) => Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID);
 
-async function stripe<T>(env: Env, method: 'GET' | 'POST' | 'DELETE', path: string, params?: Record<string, string>): Promise<T> {
+async function stripe<T>(env: Env, method: 'GET' | 'POST', path: string, params?: Record<string, string>): Promise<T> {
   const response = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -45,36 +53,26 @@ export async function createCheckout(
   input: { userId: string; email: string | null; customerId: string | null; origin: string },
 ): Promise<string> {
   const params: Record<string, string> = {
-    mode: 'subscription',
+    mode: 'payment',
     'line_items[0][price]': env.STRIPE_PRICE_ID!,
     'line_items[0][quantity]': '1',
-    success_url: `${input.origin}/settings?pro=thanks`,
+    success_url: `${input.origin}/settings?credits=thanks`,
     cancel_url: `${input.origin}/settings`,
-    // Both ways back to the account: the session (checkout.session.completed)
-    // and the subscription itself (customer.subscription.*).
+    // Both ways back to the account: the session and the payment itself.
     client_reference_id: input.userId,
     'metadata[user_id]': input.userId,
-    'subscription_data[metadata][user_id]': input.userId,
+    'payment_intent_data[metadata][user_id]': input.userId,
     allow_promotion_codes: 'true',
   };
   if (input.customerId) params.customer = input.customerId;
-  else if (input.email) params.customer_email = input.email;
+  else {
+    params.customer_creation = 'always';
+    if (input.email) params.customer_email = input.email;
+  }
   return (await stripe<{ url: string }>(env, 'POST', '/checkout/sessions', params)).url;
 }
 
-export async function createPortal(env: Env, customerId: string, returnUrl: string): Promise<string> {
-  return (await stripe<{ url: string }>(env, 'POST', '/billing_portal/sessions', { customer: customerId, return_url: returnUrl })).url;
-}
-
-export const getSubscription = (env: Env, id: string) => stripe<StripeSubscription>(env, 'GET', `/subscriptions/${encodeURIComponent(id)}`);
-
-/** Cancel every live subscription of a customer at once (account deletion). */
-export async function cancelSubscriptions(env: Env, customerId: string): Promise<number> {
-  const list = await stripe<{ data: StripeSubscription[] }>(env, 'GET', `/subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=20`);
-  const live = list.data.filter((s) => ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'].includes(s.status));
-  for (const sub of live) await stripe(env, 'DELETE', `/subscriptions/${encodeURIComponent(sub.id)}`);
-  return live.length;
-}
+export const getCheckoutSession = (env: Env, id: string) => stripe<StripeCheckoutSession>(env, 'GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 
 const encoder = new TextEncoder();
 
@@ -106,26 +104,4 @@ export async function verifyStripeSignature(payload: string, header: string | un
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const expected = hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${timestamp}.${payload}`))));
   return signatures.some((s) => sameText(s, expected));
-}
-
-const STATUS: Record<string, EntitlementStatus> = {
-  active: 'active',
-  trialing: 'active',
-  past_due: 'grace',
-  unpaid: 'expired',
-  canceled: 'expired',
-  incomplete_expired: 'expired',
-  paused: 'expired',
-};
-
-/** Pro status from a subscription, or null while the first payment is still incomplete. */
-export function stripeState(sub: StripeSubscription): StoreState | null {
-  const status = STATUS[sub.status];
-  if (!status) return null;
-  const ends = [sub.current_period_end ?? 0, ...(sub.items?.data ?? []).map((i) => i.current_period_end ?? 0)];
-  const periodEnd = Math.max(...ends) * 1000 || null;
-  // Stripe retries a failed renewal for a while; Pro stays on meanwhile, with a limit
-  // in case the final "canceled" event never arrives.
-  const expiresAt = status === 'grace' && periodEnd ? periodEnd + 14 * DAY_MS : periodEnd;
-  return { status, expiresAt, environment: sub.livemode ? 'production' : 'sandbox' };
 }

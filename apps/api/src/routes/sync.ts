@@ -6,7 +6,6 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppEnv } from '../app-env';
 import { cleanName, loadUser, publicMe } from '../auth/users';
-import { cancelSubscriptions } from '../billing/stripe';
 import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
 import { chunks } from '../lib/batch';
@@ -42,14 +41,8 @@ me.delete('/', async (c) => {
   const summary = await summarize(db, id);
   if (summary.totals.some((t) => t.owe !== 0 || t.owed !== 0)) throw new HTTPException(409, { message: 'not_settled' });
 
-  // Web subscriptions are cancelled here. App Store and Google Play ones can only
-  // be cancelled by the person in their store account; the apps say so.
-  const account = await db.select().from(schema.billingAccounts).where(eq(schema.billingAccounts.userId, id)).get();
-  if (account?.stripeCustomerId && c.env.STRIPE_SECRET_KEY) {
-    await cancelSubscriptions(c.env, account.stripeCustomerId).catch((error: unknown) => {
-      console.error('stripe_cancel_failed', error instanceof Error ? error.message : 'unknown');
-    });
-  }
+  // Receipt credits are one-time purchases: nothing renews, so there is nothing
+  // to cancel. Unused credits go with the account (the apps say so first).
   const now = Date.now();
   await db.batch([
     db.delete(schema.sessions).where(eq(schema.sessions.userId, id)),
@@ -59,7 +52,6 @@ me.delete('/', async (c) => {
     db.delete(schema.userAiKeys).where(eq(schema.userAiKeys.userId, id)),
     db.delete(schema.groupSponsors).where(eq(schema.groupSponsors.userId, id)),
     db.delete(schema.notificationPrefs).where(eq(schema.notificationPrefs.userId, id)),
-    db.update(schema.entitlements).set({ status: 'revoked', updatedAt: now }).where(eq(schema.entitlements.userId, id)),
     db.update(schema.groupMembers).set({ leftAt: now }).where(and(eq(schema.groupMembers.userId, id), isNull(schema.groupMembers.leftAt))),
     db.update(schema.friendships).set({ deletedAt: now }).where(or(eq(schema.friendships.userA, id), eq(schema.friendships.userB, id))),
     db

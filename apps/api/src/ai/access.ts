@@ -1,5 +1,6 @@
-import { and, asc, count, eq, gte, inArray, isNull, ne, or, gt } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import { chargeReceipt, creditBalance, receiptPayer } from '../billing/credits';
 import * as schema from '../db/schema';
 import type { Env } from '../env';
 import type { Db } from '../lib/db';
@@ -9,14 +10,15 @@ import { decryptSecret } from './keys';
 import { costMicros, DEFAULT_MODELS, type AiConfig, type JsonResponse, type ProviderKind } from './provider';
 
 /**
- * Who pays for an AI call (receipt scan or "assign in words"). In order:
- * 1. The person's own key: no quota, nothing charged.
+ * Who pays for the AI on a receipt (scanning it, reading it again, and
+ * "assign in words"). In order:
+ * 1. The person's own key: nothing is charged.
  * 2. A self-hosted server that opens its key to everyone (AI_OPEN_TO_ALL).
- * 3. The person is Pro: charged to their monthly quota.
- * 4. A Pro member of the group sponsors it: charged to the sponsor, within
- *    the group's share of the sponsor's quota.
- * Otherwise: 402 pro_required (or needs_key when the server has no key).
- * Manual itemized splits never come here: they are free.
+ * 3. The receipt was already paid for: more AI on it is free.
+ * 4. The person has receipt credits: one credit for this receipt.
+ * 5. A group member who shares their credits with this group: one of theirs.
+ * Otherwise: 402 credits_required (or needs_key when the server has no key).
+ * Typing items and splitting by hand never come here: they are free.
  */
 
 export type KeySource = 'operator' | 'own' | 'server';
@@ -25,15 +27,10 @@ export interface AiAccess {
   config: AiConfig;
   retryModel: string;
   keySource: KeySource;
-  /** Whose quota this uses; null for an own key or an open server. */
+  /** Whose credit pays for this receipt; null for an own key or an open server. */
   chargedUserId: string | null;
-}
-
-const DEFAULT_QUOTA = 150;
-
-export function monthlyQuota(env: Env): number {
-  const n = Number(env.PRO_MONTHLY_SCANS);
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_QUOTA;
+  /** True when a credit still has to be spent once the AI call succeeds. */
+  needsCharge: boolean;
 }
 
 function monthStart(now: number): number {
@@ -64,49 +61,6 @@ export function operatorConfig(env: Env): { config: AiConfig; retryModel: string
   return null;
 }
 
-export async function isPro(db: Db, userId: string, now = Date.now()): Promise<boolean> {
-  const row = await db
-    .select({ id: schema.entitlements.id })
-    .from(schema.entitlements)
-    .where(
-      and(
-        eq(schema.entitlements.userId, userId),
-        inArray(schema.entitlements.status, ['active', 'grace']),
-        or(isNull(schema.entitlements.expiresAt), gt(schema.entitlements.expiresAt, now)),
-      ),
-    )
-    .get();
-  return Boolean(row);
-}
-
-/** Non-retry AI calls charged to this person this month. */
-export async function usedThisMonth(db: Db, userId: string, now = Date.now()): Promise<number> {
-  const row = await db
-    .select({ n: count() })
-    .from(schema.aiUsage)
-    .where(and(eq(schema.aiUsage.chargedUserId, userId), eq(schema.aiUsage.isRetry, false), gte(schema.aiUsage.createdAt, monthStart(now))))
-    .get();
-  return row?.n ?? 0;
-}
-
-/** Calls other people in one group charged to a sponsor this month. */
-async function groupUseThisMonth(db: Db, groupId: string, sponsorId: string, now: number): Promise<number> {
-  const row = await db
-    .select({ n: count() })
-    .from(schema.aiUsage)
-    .where(
-      and(
-        eq(schema.aiUsage.groupId, groupId),
-        eq(schema.aiUsage.chargedUserId, sponsorId),
-        ne(schema.aiUsage.scannerUserId, sponsorId),
-        eq(schema.aiUsage.isRetry, false),
-        gte(schema.aiUsage.createdAt, monthStart(now)),
-      ),
-    )
-    .get();
-  return row?.n ?? 0;
-}
-
 export async function ownKey(db: Db, env: Env, userId: string): Promise<{ config: AiConfig; retryModel: string } | null> {
   const rows = await db.select().from(schema.userAiKeys).where(eq(schema.userAiKeys.userId, userId)).all();
   const row = rows.find((r) => r.provider === 'anthropic') ?? rows[0];
@@ -117,59 +71,86 @@ export async function ownKey(db: Db, env: Env, userId: string): Promise<{ config
   return { config: { provider, apiKey, model }, retryModel: row.model ?? DEFAULT_MODELS[provider].retry };
 }
 
-/** Pro members of a group who share AI with it (Pro members share by default; they can turn it off). */
-export async function groupSponsors(db: Db, groupId: string, now = Date.now()): Promise<{ userId: string; monthlyCap: number | null }[]> {
-  const members = await db
-    .select({ userId: schema.groupMembers.userId })
-    .from(schema.groupMembers)
-    .where(and(eq(schema.groupMembers.groupId, groupId), isNull(schema.groupMembers.leftAt)))
-    .orderBy(asc(schema.groupMembers.joinedAt))
+/** Members who turned on sharing their credits with this group (off unless they turn it on). */
+export async function groupSponsors(db: Db, groupId: string): Promise<{ userId: string; monthlyCap: number | null }[]> {
+  const rows = await db
+    .select({ userId: schema.groupSponsors.userId, monthlyCap: schema.groupSponsors.monthlyCap })
+    .from(schema.groupSponsors)
+    .innerJoin(
+      schema.groupMembers,
+      and(eq(schema.groupMembers.groupId, schema.groupSponsors.groupId), eq(schema.groupMembers.userId, schema.groupSponsors.userId), isNull(schema.groupMembers.leftAt)),
+    )
+    .where(and(eq(schema.groupSponsors.groupId, groupId), eq(schema.groupSponsors.enabled, true)))
+    .orderBy(schema.groupSponsors.updatedAt)
     .all();
-  const settings = new Map(
-    (await db.select().from(schema.groupSponsors).where(eq(schema.groupSponsors.groupId, groupId)).all()).map((s) => [s.userId, s]),
-  );
-  const out: { userId: string; monthlyCap: number | null }[] = [];
-  for (const m of members) {
-    const setting = settings.get(m.userId);
-    if (setting && !setting.enabled) continue;
-    if (await isPro(db, m.userId, now)) out.push({ userId: m.userId, monthlyCap: setting?.monthlyCap ?? null });
-  }
-  return out;
+  return rows;
 }
 
-export async function resolveAi(db: Db, env: Env, userId: string, groupId: string | null, now = Date.now()): Promise<AiAccess> {
+/** Receipts other members charged to a sponsor in one group this month. */
+async function sharedUseThisMonth(db: Db, groupId: string, sponsorId: string, now: number): Promise<number> {
+  const row = await db
+    .select({ n: count() })
+    .from(schema.creditLedger)
+    .where(
+      and(
+        eq(schema.creditLedger.userId, sponsorId),
+        eq(schema.creditLedger.groupId, groupId),
+        eq(schema.creditLedger.reason, 'receipt'),
+        ne(schema.creditLedger.scannerUserId, sponsorId),
+        gte(schema.creditLedger.createdAt, monthStart(now)),
+      ),
+    )
+    .get();
+  return row?.n ?? 0;
+}
+
+export async function resolveAi(
+  db: Db,
+  env: Env,
+  userId: string,
+  groupId: string | null,
+  receiptId: string | null,
+  now = Date.now(),
+): Promise<AiAccess> {
   const own = await ownKey(db, env, userId);
-  if (own) return { ...own, keySource: 'own', chargedUserId: null };
+  if (own) return { ...own, keySource: 'own', chargedUserId: null, needsCharge: false };
 
   const operator = operatorConfig(env);
   if (!operator) throw new HTTPException(402, { message: 'needs_key' });
-  if (env.AI_OPEN_TO_ALL === 'true') return { ...operator, keySource: 'server', chargedUserId: null };
+  if (env.AI_OPEN_TO_ALL === 'true') return { ...operator, keySource: 'server', chargedUserId: null, needsCharge: false };
 
-  const quota = monthlyQuota(env);
-  let exhausted = false;
-  if (await isPro(db, userId, now)) {
-    if ((await usedThisMonth(db, userId, now)) < quota) return { ...operator, keySource: 'operator', chargedUserId: userId };
-    exhausted = true;
+  if (receiptId) {
+    const payer = await receiptPayer(db, receiptId);
+    if (payer) return { ...operator, keySource: 'operator', chargedUserId: payer, needsCharge: false };
   }
+  if ((await creditBalance(db, userId)) > 0) return { ...operator, keySource: 'operator', chargedUserId: userId, needsCharge: true };
   if (groupId) {
-    for (const sponsor of await groupSponsors(db, groupId, now)) {
+    for (const sponsor of await groupSponsors(db, groupId)) {
       if (sponsor.userId === userId) continue;
-      const cap = sponsor.monthlyCap ?? Math.floor(quota / 2);
-      if ((await usedThisMonth(db, sponsor.userId, now)) >= quota || (await groupUseThisMonth(db, groupId, sponsor.userId, now)) >= cap) {
-        exhausted = true;
-        continue;
-      }
-      return { ...operator, keySource: 'operator', chargedUserId: sponsor.userId };
+      if (sponsor.monthlyCap !== null && (await sharedUseThisMonth(db, groupId, sponsor.userId, now)) >= sponsor.monthlyCap) continue;
+      if ((await creditBalance(db, sponsor.userId)) <= 0) continue;
+      return { ...operator, keySource: 'operator', chargedUserId: sponsor.userId, needsCharge: true };
     }
   }
-  throw new HTTPException(exhausted ? 429 : 402, { message: exhausted ? 'scan_quota' : 'pro_required' });
+  throw new HTTPException(402, { message: 'credits_required' });
+}
+
+/** Spend the credit for this receipt, once its AI call has worked. */
+export async function chargeAccess(db: Db, access: AiAccess, input: { receiptId: string; scannerUserId: string; groupId: string | null }): Promise<void> {
+  if (!access.needsCharge || !access.chargedUserId) return;
+  await chargeReceipt(db, access.chargedUserId, input);
 }
 
 /** Can this person use AI here, without calling anything? For the apps to show or hide the button. */
-export async function aiAvailability(db: Db, env: Env, userId: string, groupId: string | null): Promise<{ available: boolean; reason: string | null; via: KeySource | 'sponsor' | null }> {
+export async function aiAvailability(
+  db: Db,
+  env: Env,
+  userId: string,
+  groupId: string | null,
+): Promise<{ available: boolean; reason: string | null; via: KeySource | 'shared' | null }> {
   try {
-    const access = await resolveAi(db, env, userId, groupId);
-    const via = access.keySource === 'operator' && access.chargedUserId !== userId ? 'sponsor' : access.keySource;
+    const access = await resolveAi(db, env, userId, groupId, null);
+    const via = access.keySource === 'operator' && access.chargedUserId !== userId ? 'shared' : access.keySource;
     return { available: true, reason: null, via };
   } catch (error) {
     if (error instanceof HTTPException) return { available: false, reason: error.message, via: null };

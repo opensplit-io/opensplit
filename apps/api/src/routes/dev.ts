@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppEnv } from '../app-env';
 import { cleanName, loadUser, publicMe } from '../auth/users';
+import { creditBalance, grantCredits } from '../billing/credits';
 import * as schema from '../db/schema';
 import { runBatch, type Stmt } from '../lib/batch';
 import { consoleOutbox } from '../lib/email';
@@ -45,25 +46,16 @@ dev.get('/outbox', (c) => {
 });
 
 /**
- * Turn Pro on or off for the signed-in user (local dev only), to try receipt
- * scanning before billing exists. Billing (M6) writes the same table.
+ * Add (or, with a negative number, remove) receipt credits for the signed-in
+ * user (local dev only), to try receipt scanning without a store purchase.
  */
-dev.post('/pro', async (c) => {
-  const body = await jsonBody(c, z.object({ on: z.boolean() }));
+dev.post('/credits', async (c) => {
+  const body = await jsonBody(c, z.object({ credits: z.number().int().min(-1000).max(1000) }));
   const userId = c.var.userId;
   if (!userId) throw new HTTPException(401, { message: 'unauthorized' });
   const db = c.var.db;
-  const externalId = `dev:${userId}`;
-  const now = Date.now();
-  await db
-    .insert(schema.entitlements)
-    .values({ id: newId(), userId, source: 'manual', externalId, status: body.on ? 'active' : 'revoked', createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({
-      target: [schema.entitlements.source, schema.entitlements.externalId],
-      set: { status: body.on ? 'active' : 'revoked', updatedAt: now },
-    })
-    .run();
-  return c.json({ pro: body.on });
+  await grantCredits(db, userId, body.credits);
+  return c.json({ credits: await creditBalance(db, userId) });
 });
 
 /** Sign in as a demo person (created on first use). */

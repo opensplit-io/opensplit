@@ -46,8 +46,8 @@ export interface Env {
   RECEIPTS: R2Bucket;
 
   /**
-   * The operator's AI key (receipt scanning for Pro members and the groups
-   * they sponsor). AI_PROVIDER is "anthropic" (default) or "openai" (any
+   * The operator's AI key (receipt scanning paid with receipt credits).
+   * AI_PROVIDER is "anthropic" (default) or "openai" (any
    * OpenAI-compatible endpoint, with AI_BASE_URL).
    */
   AI_PROVIDER?: 'anthropic' | 'openai';
@@ -55,22 +55,20 @@ export interface Env {
   AI_BASE_URL?: string;
   AI_MODEL?: string;
   AI_RETRY_MODEL?: string;
-  /** Self-hosting: "true" lets everyone on this server scan with the server key, no Pro needed. */
+  /** Self-hosting: "true" lets everyone on this server scan with the server key, no credits needed. */
   AI_OPEN_TO_ALL?: string;
   /** Secret used to encrypt people's own AI keys (AES-GCM). Required to store own keys in production. */
   AI_KEY_SECRET?: string;
-  /** Scans (and assigns) per month for a Pro member. Default 150. */
-  PRO_MONTHLY_SCANS?: string;
   /** Local dev only: a Bridge project key, used as an OpenAI-compatible operator key when AI_API_KEY is not set. */
   BRIDGE_API_KEY?: string;
   BRIDGE_BASE_URL?: string;
 
-  // ---------------------------------------------------------------- billing (Pro)
+  // ---------------------------------------------------------------- billing (receipt credits)
   /** Stripe secret key (sk_live_… or sk_test_…). Without it, web checkout is off. */
   STRIPE_SECRET_KEY?: string;
   /** Stripe webhook signing secret (whsec_…). */
   STRIPE_WEBHOOK_SECRET?: string;
-  /** The Stripe price id for Pro, monthly (price_…). Not a secret. */
+  /** The Stripe price id for the receipt pack: one-time, $20 (price_…). Not a secret. */
   STRIPE_PRICE_ID?: string;
   /** Google Play service account JSON (client_email, private_key). */
   GOOGLE_PLAY_SERVICE_ACCOUNT?: string;

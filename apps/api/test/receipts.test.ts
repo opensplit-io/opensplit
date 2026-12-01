@@ -6,7 +6,7 @@ import { makeUser, type TestUser } from './helpers/users';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** A server with an operator key, so Pro members can scan. The key is fake; fetch is mocked. */
+/** A server with an operator key, so people with credits can scan. The key is fake; fetch is mocked. */
 const AI_ENV = { AI_API_KEY: 'sk-ant-test-operator-key-000000', AI_PROVIDER: 'anthropic' as const };
 
 async function api(user: TestUser, path: string, options: CallOptions = {}) {
@@ -58,8 +58,10 @@ async function setup() {
   return { a, b, c, group };
 }
 
-async function grantPro(user: TestUser) {
-  expect((await api(user, '/api/dev/pro', { json: { on: true } })).status).toBe(200);
+/** Set someone's receipt credits to an exact number (dev-only route). */
+async function setCredits(user: TestUser, credits: number) {
+  const now = (await api(user, '/api/ai/status')).body.credits as number;
+  expect((await api(user, '/api/dev/credits', { json: { credits: credits - now } })).body.credits).toBe(credits);
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -180,23 +182,24 @@ describe('receipt split', () => {
   });
 });
 
-describe('AI scanning and Pro', () => {
-  it('needs Pro (or a sponsor, or an own key)', async () => {
+describe('AI scanning and receipt credits', () => {
+  it('needs a credit (or a shared one, or an own key)', async () => {
     const { a, group } = await setup();
+    await setCredits(a, 0);
     const r = (await api(a, '/api/receipts', { json: { groupId: group.id } })).body;
     await upload(a, r.id);
     const { calls } = mockAnthropic([DINNER]);
     const denied = await api(a, `/api/receipts/${r.id}/scan`, { json: {} });
     expect(denied.status).toBe(402);
-    expect(denied.body.error).toBe('pro_required');
+    expect(denied.body.error).toBe('credits_required');
     expect(calls).toHaveLength(0);
     // A server with no AI key at all says so.
     expect((await api(a, `/api/receipts/${r.id}/scan`, { json: {}, env: { AI_API_KEY: undefined } })).body.error).toBe('needs_key');
   });
 
-  it('reads the photo with Sonnet and fills in the items (Pro)', async () => {
+  it('reads the photo with Sonnet and spends one of the free credits', async () => {
     const { a, group } = await setup();
-    await grantPro(a);
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(3);
     const r = (await api(a, '/api/receipts', { json: { groupId: group.id } })).body;
     await upload(a, r.id);
     const { calls } = mockAnthropic([DINNER]);
@@ -210,56 +213,71 @@ describe('AI scanning and Pro', () => {
     expect(scanned.body.items.map((i: Json) => i.amount)).toEqual([1850, 2200, 1500]);
 
     const status = (await api(a, '/api/ai/status')).body;
-    expect(status).toMatchObject({ pro: true, used: 1 });
+    expect(status.credits).toBe(2);
     expect(status.spentMicros).toBe(7000);
   });
 
-  it('retries with Opus when the lines do not add up, and keeps the closer answer', async () => {
+  it('one credit covers the whole receipt: the Opus retry, reading it again, and assign in words', async () => {
     const { a, group } = await setup();
-    await grantPro(a);
-    const r = (await api(a, '/api/receipts', { json: { groupId: group.id } })).body;
+    let r = (await api(a, '/api/receipts', { json: { groupId: group.id } })).body;
     await upload(a, r.id);
     const wrong = { ...DINNER, items: DINNER.items.slice(0, 2) };
-    const { calls } = mockAnthropic([wrong, DINNER]);
+    const { calls } = mockAnthropic([wrong, DINNER, DINNER]);
     const scanned = (await api(a, `/api/receipts/${r.id}/scan`, { json: {} })).body;
     expect(calls.map((c) => c.model)).toEqual(['claude-sonnet-5-5', 'claude-opus-5-5']);
     expect(scanned.items).toHaveLength(3);
     expect(scanned.reconciled).toBe(true);
-    // The retry does not count against the quota.
-    expect((await api(a, '/api/ai/status')).body.used).toBe(1);
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(2);
+    // Reading the same receipt again is free.
+    r = (await api(a, `/api/receipts/${r.id}/scan`, { json: {} })).body;
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(2);
   });
 
-  it('one Pro member unlocks scanning for the group, charged to them', async () => {
-    const { a, b, group } = await setup();
-    await grantPro(a);
-    const r = (await api(b, '/api/receipts', { json: { groupId: group.id } })).body;
-    await upload(b, r.id);
-    expect((await api(b, `/api/ai/status?groupId=${group.id}`)).body.availability).toEqual({ available: true, reason: null, via: 'sponsor' });
-    mockAnthropic([DINNER]);
-    expect((await api(b, `/api/receipts/${r.id}/scan`, { json: {} })).status).toBe(200);
-    expect((await api(a, '/api/ai/status')).body.used).toBe(1);
-    expect((await api(b, '/api/ai/status')).body.used).toBe(0);
-
-    // Ana stops sharing: Ben cannot scan in this group any more.
-    await api(a, `/api/ai/sponsor/${group.id}`, { method: 'PUT', json: { enabled: false } });
-    expect((await api(b, `/api/ai/status?groupId=${group.id}`)).body.availability.reason).toBe('pro_required');
-  });
-
-  it('stops at the monthly quota', async () => {
+  it('does not spend a credit when the photo is not a receipt', async () => {
     const { a, group } = await setup();
-    await grantPro(a);
     const r = (await api(a, '/api/receipts', { json: { groupId: group.id } })).body;
     await upload(a, r.id);
-    mockAnthropic([DINNER]);
-    const env = { PRO_MONTHLY_SCANS: '1' };
-    expect((await api(a, `/api/receipts/${r.id}/scan`, { json: {}, env })).status).toBe(200);
-    const second = await api(a, `/api/receipts/${r.id}/scan`, { json: {}, env });
-    expect(second.status).toBe(429);
-    expect(second.body.error).toBe('scan_quota');
+    mockAnthropic([{ ...DINNER, is_receipt: false, items: [] }]);
+    expect((await api(a, `/api/receipts/${r.id}/scan`, { json: {} })).body.error).toBe('not_a_receipt');
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(3);
   });
 
-  it('an own key works without Pro and is never returned', async () => {
+  it('sharing credits with a group is off until turned on, then charged to the sharer', async () => {
+    const { a, b, group } = await setup();
+    await setCredits(b, 0);
+    const r = (await api(b, '/api/receipts', { json: { groupId: group.id } })).body;
+    await upload(b, r.id);
+    expect((await api(b, `/api/ai/status?groupId=${group.id}`)).body.availability.reason).toBe('credits_required');
+
+    expect((await api(a, `/api/ai/sponsor/${group.id}`, { method: 'PUT', json: { enabled: true } })).status).toBe(200);
+    expect((await api(a, `/api/ai/status?groupId=${group.id}`)).body.sharing).toBe(true);
+    expect((await api(b, `/api/ai/status?groupId=${group.id}`)).body.availability).toEqual({ available: true, reason: null, via: 'shared' });
+    mockAnthropic([DINNER]);
+    expect((await api(b, `/api/receipts/${r.id}/scan`, { json: {} })).status).toBe(200);
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(2);
+    expect((await api(b, '/api/ai/status')).body.credits).toBe(0);
+
+    // Ana stops sharing: Ben cannot start a new receipt in this group any more.
+    await api(a, `/api/ai/sponsor/${group.id}`, { method: 'PUT', json: { enabled: false } });
+    expect((await api(b, `/api/ai/status?groupId=${group.id}`)).body.availability.reason).toBe('credits_required');
+  });
+
+  it('a monthly cap limits how many receipts others charge to the sharer', async () => {
+    const { a, b, group } = await setup();
+    await setCredits(b, 0);
+    await api(a, `/api/ai/sponsor/${group.id}`, { method: 'PUT', json: { enabled: true, monthlyCap: 1 } });
+    mockAnthropic([DINNER]);
+    const first = (await api(b, '/api/receipts', { json: { groupId: group.id } })).body;
+    await upload(b, first.id);
+    expect((await api(b, `/api/receipts/${first.id}/scan`, { json: {} })).status).toBe(200);
+    const second = (await api(b, '/api/receipts', { json: { groupId: group.id } })).body;
+    await upload(b, second.id);
+    expect((await api(b, `/api/receipts/${second.id}/scan`, { json: {} })).body.error).toBe('credits_required');
+  });
+
+  it('an own key works without credits and is never returned', async () => {
     const { a, group } = await setup();
+    await setCredits(a, 0);
     const { calls } = mockAnthropic([{ ok: true }, DINNER]);
     const key = 'sk-ant-my-own-secret-key-123456789';
     const saved = await api(a, '/api/ai/key', { method: 'PUT', json: { provider: 'anthropic', apiKey: key } });
@@ -274,12 +292,11 @@ describe('AI scanning and Pro', () => {
     expect((await api(a, `/api/receipts/${r.id}/scan`, { json: {} })).status).toBe(200);
     // Both calls (the key check and the scan) went out with the user's own key.
     expect(calls).toHaveLength(2);
-    expect((await api(a, '/api/ai/status')).body.used).toBe(0);
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(0);
   });
 
   it('assign in words fills claims for the lines mentioned', async () => {
     const { a, b, c, group } = await setup();
-    await grantPro(a);
     let r = (await api(a, '/api/receipts', { json: { groupId: group.id, currency: 'USD' } })).body;
     r = (
       await api(a, `/api/receipts/${r.id}`, {

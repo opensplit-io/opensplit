@@ -503,30 +503,10 @@ export const receiptClaims = sqliteTable(
   (t) => [primaryKey({ columns: [t.itemId, t.userId] })],
 );
 
-/** Pro status from any store. The single truth for "is this user Pro". */
-export const entitlements = sqliteTable(
-  'entitlements',
-  {
-    id: text('id').primaryKey(),
-    userId: text('user_id').notNull().references(() => users.id),
-    source: text('source', { enum: ['app_store', 'play', 'stripe', 'manual'] }).notNull(),
-    /** Original transaction id, purchase token or subscription id. */
-    externalId: text('external_id').notNull(),
-    product: text('product').notNull().default('pro_monthly'),
-    status: text('status', { enum: ['active', 'grace', 'expired', 'revoked'] }).notNull(),
-    expiresAt: integer('expires_at'),
-    /** Store purchases: "sandbox" (TestFlight, App Review, test cards) or "production". */
-    environment: text('environment', { enum: ['sandbox', 'production'] }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [uniqueIndex('entitlements_source_external').on(t.source, t.externalId), index('entitlements_user').on(t.userId)],
-);
-
 /**
- * Per-user billing ids. `appAccountToken` is the UUID the iOS app passes to
- * StoreKit, so App Store notifications can be matched to the account that
- * bought. `stripeCustomerId` links web subscriptions and the customer portal.
+ * Per-user billing ids. `appAccountToken` is the UUID the apps pass to the
+ * store, so purchases and refund notifications can be matched to the account
+ * that bought. `stripeCustomerId` reuses one Stripe customer for web purchases.
  */
 export const billingAccounts = sqliteTable('billing_accounts', {
   userId: text('user_id')
@@ -538,14 +518,44 @@ export const billingAccounts = sqliteTable('billing_accounts', {
   updatedAt: updatedAt(),
 });
 
-/** A Pro member sharing AI scanning with a group, and how much of their quota it may use. */
+/**
+ * Receipt credits: every change to someone's balance is one row, and the
+ * balance is the sum of `delta`. Welcome credits, store purchases, refunds,
+ * dev grants and the one credit each receipt costs all land here. `key` makes
+ * each event happen once: "welcome:<user>", "purchase:<source>:<id>",
+ * "refund:<source>:<id>", "receipt:<receiptId>".
+ */
+export const creditLedger = sqliteTable(
+  'credit_ledger',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id),
+    delta: integer('delta').notNull(),
+    reason: text('reason', { enum: ['welcome', 'purchase', 'refund', 'receipt', 'grant'] }).notNull(),
+    key: text('key').notNull().unique(),
+    /** Purchases and refunds: where the money moved. */
+    source: text('source', { enum: ['app_store', 'play', 'stripe', 'manual'] }),
+    /** Store transaction id, Play purchase token or Stripe payment intent. */
+    externalId: text('external_id'),
+    /** Store purchases: "sandbox" (TestFlight, App Review, test cards) or "production". */
+    environment: text('environment', { enum: ['sandbox', 'production'] }),
+    /** Receipt charges: the receipt, and who scanned it (may be a group member using shared credits). */
+    receiptId: text('receipt_id').references(() => receipts.id),
+    scannerUserId: text('scanner_user_id').references(() => users.id),
+    groupId: text('group_id').references(() => groups.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('credit_ledger_user').on(t.userId, t.createdAt)],
+);
+
+/** Someone sharing their receipt credits with a group (off unless they turn it on). */
 export const groupSponsors = sqliteTable(
   'group_sponsors',
   {
     groupId: text('group_id').notNull().references(() => groups.id),
     userId: text('user_id').notNull().references(() => users.id),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-    /** Scans per month this group may use; null means the default (half the quota). */
+    /** Receipts per month other members may charge to this person here; null means no limit. */
     monthlyCap: integer('monthly_cap'),
     updatedAt: updatedAt(),
   },

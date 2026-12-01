@@ -91,8 +91,7 @@
         "APPLE_KEY_ID": "PV8Z5XV7B4",
         "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
         "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
-        "AI_PROVIDER": "anthropic",
-        "PRO_MONTHLY_SCANS": "150"
+        "AI_PROVIDER": "anthropic"
       },
       "secrets": { "required": ["RESEND_API_KEY", "AI_KEY_SECRET"] }
     },
@@ -127,8 +126,7 @@
         "APPLE_KEY_ID": "PV8Z5XV7B4",
         "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
         "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
-        "AI_PROVIDER": "anthropic",
-        "PRO_MONTHLY_SCANS": "150"
+        "AI_PROVIDER": "anthropic"
       },
       "secrets": {
         // APPLE_PRIVATE_KEY (token revocation on account deletion) and

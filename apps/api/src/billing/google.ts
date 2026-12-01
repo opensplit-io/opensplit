@@ -1,13 +1,13 @@
 import { HTTPException } from 'hono/http-exception';
 import type { Env } from '../env';
 import { base64url } from '../lib/ids';
-import type { StoreState } from './products';
 
 /**
- * Google Play Billing, server side (the Android app comes in M7). The app sends
- * the purchase token; the server asks the Play Developer API for the truth,
- * acknowledges new purchases (Play refunds them after 3 days otherwise), and
- * Real-time Developer Notifications keep it current.
+ * Google Play Billing, server side, for the one-time receipt pack (a
+ * consumable in-app product). The app sends the purchase token; the server asks
+ * the Play Developer API for the truth, then consumes the purchase so it can
+ * be bought again (a consumed purchase is also acknowledged, so Play does not
+ * refund it after 3 days). Real-time Developer Notifications report refunds.
  *
  * Auth: a service account with access to the app in Play Console, as JSON in
  * the GOOGLE_PLAY_SERVICE_ACCOUNT secret. OAuth with a signed JWT (RS256).
@@ -17,12 +17,16 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 
-export interface PlaySubscription {
-  subscriptionState?: string;
-  acknowledgementState?: string;
-  testPurchase?: Record<string, unknown>;
-  lineItems?: { productId?: string; expiryTime?: string }[];
-  externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
+/** ProductPurchase (the fields OpenSplit uses). */
+export interface PlayProductPurchase {
+  /** 0 purchased, 1 canceled, 2 pending. */
+  purchaseState?: number;
+  /** 0 yet to be consumed, 1 consumed. */
+  consumptionState?: number;
+  orderId?: string;
+  /** 0 test (license testers), 1 promo, 2 rewarded; absent for a normal purchase. */
+  purchaseType?: number;
+  obfuscatedExternalAccountId?: string;
 }
 
 export const playConfigured = (env: Env) => Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT);
@@ -67,41 +71,23 @@ async function accessToken(env: Env): Promise<string> {
   return body.access_token;
 }
 
-export async function getPlaySubscription(env: Env, packageName: string, purchaseToken: string): Promise<PlaySubscription> {
-  const url = `${API}/${encodeURIComponent(packageName)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`;
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
-  if (response.status === 404 || response.status === 410 || response.status === 400) throw new HTTPException(400, { message: 'purchase_unknown' });
-  if (!response.ok) throw new HTTPException(502, { message: 'billing_failed' });
-  return (await response.json()) as PlaySubscription;
+function productUrl(packageName: string, productId: string, purchaseToken: string): string {
+  return `${API}/${encodeURIComponent(packageName)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`;
 }
 
-export async function acknowledgePlay(env: Env, packageName: string, productId: string, purchaseToken: string): Promise<void> {
-  const url = `${API}/${encodeURIComponent(packageName)}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`;
-  const response = await fetch(url, {
+export async function getPlayPurchase(env: Env, packageName: string, productId: string, purchaseToken: string): Promise<PlayProductPurchase> {
+  const response = await fetch(productUrl(packageName, productId, purchaseToken), { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
+  if (response.status === 404 || response.status === 410 || response.status === 400) throw new HTTPException(400, { message: 'purchase_unknown' });
+  if (!response.ok) throw new HTTPException(502, { message: 'billing_failed' });
+  return (await response.json()) as PlayProductPurchase;
+}
+
+/** Mark the pack as used up, so the person can buy another one. */
+export async function consumePlay(env: Env, packageName: string, productId: string, purchaseToken: string): Promise<void> {
+  const response = await fetch(`${productUrl(packageName, productId, purchaseToken)}:consume`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${await accessToken(env)}`, 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!response.ok) console.error('play_acknowledge_failed', response.status);
-}
-
-/** Pro status from a SubscriptionPurchaseV2, or null while the purchase is pending. */
-export function playState(sub: PlaySubscription, now = Date.now()): StoreState | null {
-  const expiries = (sub.lineItems ?? []).map((i) => (i.expiryTime ? Date.parse(i.expiryTime) : 0)).filter((t) => Number.isFinite(t));
-  const expiresAt = expiries.length ? Math.max(...expiries) : null;
-  const environment = sub.testPurchase ? 'sandbox' : 'production';
-  switch (sub.subscriptionState) {
-    case 'SUBSCRIPTION_STATE_ACTIVE':
-      return { status: 'active', expiresAt, environment };
-    case 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD':
-      return { status: 'grace', expiresAt, environment };
-    case 'SUBSCRIPTION_STATE_CANCELED':
-      // Cancelled means "will not renew": Pro lasts until the paid period ends.
-      return { status: expiresAt && expiresAt > now ? 'active' : 'expired', expiresAt, environment };
-    case 'SUBSCRIPTION_STATE_PENDING':
-      return null;
-    default:
-      // ON_HOLD, PAUSED, EXPIRED, PENDING_PURCHASE_CANCELED.
-      return { status: 'expired', expiresAt, environment };
-  }
+  if (!response.ok) console.error('play_consume_failed', response.status);
 }

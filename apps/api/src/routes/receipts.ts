@@ -15,7 +15,7 @@ import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z, ZodError } from 'zod';
-import { recordUsage, resolveAi } from '../ai/access';
+import { chargeAccess, recordUsage, resolveAi } from '../ai/access';
 import { AiError, toBase64 } from '../ai/provider';
 import { assignInWords, scanReceipt, type ScanResult } from '../ai/receipt';
 import type { AppEnv } from '../app-env';
@@ -361,7 +361,7 @@ receipts.post('/:id/scan', async (c) => {
   const row = await loadReceipt(db, c.req.param('id'), me);
   requireOpen(row);
   if (!row.imageKey) throw new HTTPException(400, { message: 'no_image' });
-  const access = await resolveAi(db, c.env, me, row.groupId);
+  const access = await resolveAi(db, c.env, me, row.groupId, row.id);
   const object = await c.env.RECEIPTS.get(row.imageKey);
   if (!object) throw new HTTPException(400, { message: 'no_image' });
   const bytes = new Uint8Array(await object.arrayBuffer());
@@ -376,6 +376,9 @@ receipts.post('/:id/scan', async (c) => {
     aiFailure(error);
   }
   if (!scan.isReceipt || scan.items.length === 0) throw new HTTPException(422, { message: 'not_a_receipt' });
+  // One credit per receipt, spent only when the reading worked. Reading it
+  // again and "assign in words" on this receipt are then free.
+  await chargeAccess(db, access, { receiptId: row.id, scannerUserId: me, groupId: row.groupId });
 
   const { items } = await itemsWithClaims(db, row.id);
   const next = await touch(
@@ -555,7 +558,7 @@ receipts.post('/:id/assign', async (c) => {
   requireOpen(row);
   const { items } = await itemsWithClaims(db, row.id);
   if (items.length === 0) throw new HTTPException(400, { message: 'no_items' });
-  const access = await resolveAi(db, c.env, me, row.groupId);
+  const access = await resolveAi(db, c.env, me, row.groupId, row.id);
   const people = peopleOf(row);
   const users = await loadUsers(db, people);
   const currency = row.currency ?? 'USD';
@@ -570,6 +573,7 @@ receipts.post('/:id/assign', async (c) => {
     });
     claims = answer.claims;
     await recordUsage(db, access, { scannerUserId: me, groupId: row.groupId, receiptId: row.id, kind: 'assign', isRetry: false, response: answer.response });
+    await chargeAccess(db, access, { receiptId: row.id, scannerUserId: me, groupId: row.groupId });
   } catch (error) {
     aiFailure(error);
   }

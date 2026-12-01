@@ -2,17 +2,19 @@ import { and, desc, eq, gte, sum } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { aiAvailability, groupSponsors, isPro, monthlyQuota, usedThisMonth } from '../ai/access';
+import { aiAvailability, groupSponsors } from '../ai/access';
 import { encryptSecret, keyHint } from '../ai/keys';
 import { askJson, AiError, DEFAULT_MODELS, type AiConfig } from '../ai/provider';
 import type { AppEnv } from '../app-env';
+import { creditBalance } from '../billing/credits';
+import { PACK_CREDITS, PACK_PRICE_LABEL } from '../billing/products';
 import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
 import { currentUserId, requireUser } from '../lib/session';
 import { jsonBody } from '../lib/validate';
 
 /**
- * AI settings: Pro status and quota, your own key, and sharing AI with a
+ * AI settings: receipt credits, your own key, and sharing your credits with a
  * group. The key itself never leaves the server after it is saved.
  */
 export const ai = new Hono<AppEnv>();
@@ -23,7 +25,7 @@ function monthStart(): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
 }
 
-/** Pro status, quota, own keys (hints only), and whether AI works in a group (or outside groups). */
+/** Receipt credits, own keys (hints only), and whether AI works in a group (or outside groups). */
 ai.get('/status', async (c) => {
   const me = currentUserId(c);
   const db = c.var.db;
@@ -39,16 +41,15 @@ ai.get('/status', async (c) => {
     .from(schema.aiUsage)
     .where(and(eq(schema.aiUsage.chargedUserId, me), gte(schema.aiUsage.createdAt, monthStart())))
     .get();
-  const pro = await isPro(db, me);
   return c.json({
-    pro,
-    quota: monthlyQuota(c.env),
-    used: await usedThisMonth(db, me),
+    /** Receipts left: one credit reads one receipt. */
+    credits: await creditBalance(db, me),
+    pack: { credits: PACK_CREDITS, price: PACK_PRICE_LABEL },
     spentMicros: Number(spent?.micros ?? 0),
     keys,
     availability: await aiAvailability(db, c.env, me, groupId),
-    /** In a group, for a Pro member: whether they share receipt reading with it (on by default). */
-    sharing: groupId && pro ? (await groupSponsors(db, groupId)).some((s) => s.userId === me) : null,
+    /** In a group: whether I let the other members use my credits here (off unless turned on). */
+    sharing: groupId ? (await groupSponsors(db, groupId)).some((s) => s.userId === me) : null,
   });
 });
 
@@ -101,7 +102,7 @@ ai.delete('/key/:provider', async (c) => {
   return c.json({ ok: true });
 });
 
-/** Share (or stop sharing) your Pro AI with a group, with an optional monthly cap. */
+/** Let the group's other members use your receipt credits here (or stop), with an optional monthly cap. */
 ai.put('/sponsor/:groupId', async (c) => {
   const body = await jsonBody(c, z.object({ enabled: z.boolean(), monthlyCap: z.number().int().min(0).max(10_000).nullable().optional() }));
   const me = currentUserId(c);

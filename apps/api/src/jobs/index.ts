@@ -1,7 +1,6 @@
 import type { Env } from '../env';
 import { getDb } from '../lib/db';
 import { refreshRates } from '../lib/fx';
-import { expireLapsed } from '../routes/billing';
 import { runDigest, runMonthlySummary } from './digest';
 import { runRecurring } from './recurring';
 
@@ -19,7 +18,6 @@ export async function runScheduled(cron: string, env: Env, now = new Date()): Pr
     ['fx', () => refreshRates(db)],
     ['recurring', () => runRecurring(db, env, today)],
     ['digest', () => runDigest(db, env, origin, now.getTime())],
-    ['billing', () => expireLapsed(env, now.getTime())],
   ];
   if (today.endsWith('-01')) jobs.push(['monthly_summary', () => runMonthlySummary(db, env, origin, today)]);
 
