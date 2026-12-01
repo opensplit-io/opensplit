@@ -91,7 +91,7 @@ function CreditsSection() {
       title={t('settings.credits', 'Receipt credits')}
       body={t(
         'settings.creditsBody',
-        'OpenSplit is free. The one thing that costs us real money is AI reading your receipt photos, so that part runs on credits: one credit reads one receipt (reading it again is free).',
+        'OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so that part runs on credits: one credit reads one receipt (reading it again is free).',
       )}
     >
       {billing.isPending ? (

@@ -294,7 +294,7 @@ struct CreditsSection: View {
         } header: {
             Text("Receipt credits")
         } footer: {
-            Text("\(Brand.name) is free. AI reading your receipt photos is the one thing that costs us real money, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building \(Brand.name) in the open. Typing items is always free.")
+            Text("\(Brand.name) is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building \(Brand.name) in the open. Typing items is always free.")
         }
     }
 }

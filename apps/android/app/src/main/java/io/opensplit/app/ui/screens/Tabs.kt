@@ -453,7 +453,7 @@ private fun CreditsPanel(app: AppState, ai: AiStatus?) {
     val store = app.credits
     Panel(
         title = "Receipt credits",
-        footer = "OpenSplit is free. AI reading your receipt photos is the one thing that costs us real money, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building OpenSplit in the open. Typing items is always free.",
+        footer = "OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building OpenSplit in the open. Typing items is always free.",
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
