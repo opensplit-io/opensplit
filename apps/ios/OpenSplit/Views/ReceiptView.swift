@@ -99,7 +99,9 @@ struct ReceiptView: View {
                         .frame(width: 44, height: 44)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
                     Text(busy == "scan" ? "Reading the receipt… this takes a few seconds."
-                        : aiOn ? (ai?.availability.via == "sponsor" ? "A Pro member of this group shares receipt reading with you." : "Take a photo and the items fill in by themselves.")
+                        : aiOn ? (ai?.availability.via == "shared" ? "Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves."
+                            : ai?.availability.via == "operator" ? "Take a photo and the items fill in by themselves. Uses 1 of your \(ai?.credits ?? 0) receipt credits."
+                            : "Take a photo and the items fill in by themselves.")
                         : "Type the items, then everyone taps what they had.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

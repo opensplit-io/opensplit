@@ -335,28 +335,32 @@ struct AiStatus: Decodable {
         let via: String?
     }
 
-    let pro: Bool
-    let quota: Int
-    let used: Int
+    /// Receipts left: one credit reads one receipt (reading it again is free).
+    let credits: Int
     let availability: Availability
-    /** In a group, for a Pro member: whether they share receipt reading with it. */
+    /// In a group: whether I let the other members use my credits here (off unless turned on).
     let sharing: Bool?
 }
 
-/// GET /api/billing: Pro status and the id StoreKit purchases are tied to.
+/// The one thing OpenSplit sells: a one-time pack of receipt credits.
+struct CreditPack: Decodable {
+    let credits: Int
+    let price: String
+}
+
+/// GET /api/billing: the credit balance, top-ups, and the id StoreKit purchases are tied to.
 struct BillingStatus: Decodable {
-    struct Subscription: Decodable, Hashable {
-        let source: String
-        let status: String
-        let expiresAt: Int64?
+    struct Entry: Decodable, Hashable {
+        let delta: Int
+        let reason: String
+        let source: String?
+        let createdAt: Int64
     }
 
-    let pro: Bool
-    let subscriptions: [Subscription]
+    let credits: Int
+    let pack: CreditPack
+    let history: [Entry]
     let appAccountToken: String
-
-    /// The subscription that gives Pro now, if any.
-    var current: Subscription? { subscriptions.first { $0.status == "active" || $0.status == "grace" } }
 }
 
 struct SavedExpense: Decodable { let expenseId: String }

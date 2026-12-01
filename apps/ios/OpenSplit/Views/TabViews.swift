@@ -260,66 +260,41 @@ struct ActivityRow: View {
 
 // MARK: Account
 
-/// Pro: $5 a month for AI receipt reading, bought with StoreKit 2. Everything else is free.
-struct ProSection: View {
+/// Receipt credits: a one-time top-up for AI receipt reading, bought with StoreKit 2.
+/// No subscription. Everything else is free.
+struct CreditsSection: View {
     @Environment(AppState.self) private var app
     let ai: AiStatus?
 
     var body: some View {
-        let store = app.pro
+        let store = app.credits
         Section {
-            if store.isPro {
-                Label {
-                    if store.billing?.current?.status == "grace" {
-                        Text("You have Pro, but the last payment did not go through. Update your payment method in the App Store to keep it.")
-                    } else {
-                        Text("You have Pro.")
-                    }
-                } icon: {
-                    Image(systemName: "sparkles").foregroundStyle(Theme.banana)
-                }
-                if let ai {
-                    Text("\(ai.used) of \(ai.quota) receipt scans used this month.").foregroundStyle(.secondary)
-                }
-                if let expires = store.billing?.current?.expiresAt {
-                    Text("Paid until \(Date(timeIntervalSince1970: Double(expires) / 1000).formatted(date: .abbreviated, time: .omitted)).")
-                        .foregroundStyle(.secondary)
-                }
-                if store.billing?.current?.source == "app_store" {
-                    Button("Manage subscription") {
-                        Task {
-                            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-                                try? await AppStore.showManageSubscriptions(in: scene)
-                            }
-                        }
-                    }
-                }
-            } else {
-                if ai?.availability.available == true {
-                    Text(ai?.availability.via == "own" ? "Receipt reading uses your own AI key." : "Receipt reading is on for you in some groups, from a Pro member.")
-                        .foregroundStyle(.secondary)
-                }
-                Button {
-                    Task { await store.buy() }
-                } label: {
-                    HStack {
-                        Label("Get Pro", systemImage: "sparkles")
-                        Spacer()
-                        Text(store.product.map { "\($0.displayPrice) a month" } ?? "$5 a month").foregroundStyle(.secondary)
-                    }
-                }
-                .disabled(store.busy)
-                Button("Restore purchases") { Task { await store.restore() } }
-                    .disabled(store.busy)
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "sparkles").foregroundStyle(Theme.banana)
+                Text("\(store.credits)").font(.title2.weight(.semibold)).monospacedDigit()
+                Text(store.credits == 1 ? "receipt left" : "receipts left").foregroundStyle(.secondary)
             }
+            if ai?.availability.via == "own" {
+                Text("Receipt reading uses your own AI key, so no credits are used.").foregroundStyle(.secondary)
+            }
+            Button {
+                Task { await store.buy() }
+            } label: {
+                HStack {
+                    Label("Top up \(store.packCredits) receipts", systemImage: "plus.circle.fill")
+                    Spacer()
+                    Text(store.packPrice).foregroundStyle(.secondary)
+                }
+            }
+            .disabled(store.busy)
             if store.busy { ProgressView() }
             if let message = store.message {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
         } header: {
-            Text("\(Brand.name) Pro")
+            Text("Receipt credits")
         } footer: {
-            Text("Everything is free. Pro adds AI receipt reading, and one Pro member turns it on for their groups. It renews monthly until you cancel in the App Store. It pays for the servers and the stores, nothing more.")
+            Text("\(Brand.name) is free. AI reading your receipt photos is the one thing that costs us real money, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building \(Brand.name) in the open. Typing items is always free.")
         }
     }
 }
@@ -362,7 +337,7 @@ struct AccountView: View {
             Section {
                 Button("Save") { Task { await save() } }.disabled(saving || name.trimmed.isEmpty)
             }
-            ProSection(ai: ai)
+            CreditsSection(ai: ai)
             Section {
                 Link("Open \(Brand.domain)", destination: URL(string: Brand.webURL)!)
                 Link("Terms", destination: URL(string: "\(Brand.webURL)/terms")!)
@@ -381,7 +356,7 @@ struct AccountView: View {
         .onAppear(perform: fill)
         .task {
             ai = try? await APIClient.shared.get("/api/ai/status")
-            await app.pro.load()
+            await app.credits.load()
         }
         .confirmationDialog("Sign out of \(Brand.name)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await app.signOut() } }
@@ -400,8 +375,8 @@ struct AccountView: View {
 
     private var deleteMessage: String {
         var text = "This cannot be undone. Settle up first. Your name, email, sign-in methods and settings are removed; shared expenses stay in your friends’ history as “Deleted user”."
-        if app.pro.billing?.current?.source == "app_store" {
-            text += "\n\nYour Pro subscription is billed by Apple. Cancel it in Settings › your name › Subscriptions first, or Apple keeps charging you."
+        if app.credits.credits > 0 {
+            text += "\n\nYour \(app.credits.credits) unused receipt credits go with the account. They cannot be moved or refunded later."
         }
         return text
     }

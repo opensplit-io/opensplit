@@ -172,6 +172,7 @@ struct GroupSettingsSection: View {
     @State private var inviteURL: URL?
     @State private var confirmLeave = false
     @State private var sharing: Bool?
+    @State private var myCredits = 0
 
     var body: some View {
         Section("Group") {
@@ -184,13 +185,16 @@ struct GroupSettingsSection: View {
             whiteboard = group.whiteboard ?? ""
         }
         .task {
-            sharing = (try? await APIClient.shared.get("/api/ai/status?groupId=\(group.id)", as: AiStatus.self))?.sharing ?? nil
+            let status = try? await APIClient.shared.get("/api/ai/status?groupId=\(group.id)", as: AiStatus.self)
+            sharing = status?.sharing ?? nil
+            myCredits = status?.credits ?? 0
         }
-        if let sharing {
+        // Shown to anyone with credits, and to anyone already sharing (so they can turn it off).
+        if let sharing, sharing || myCredits > 0 {
             Section {
-                Toggle("Share receipt reading", isOn: Binding(get: { sharing }, set: { on in Task { await share(on) } }))
+                Toggle("Share my receipt credits", isOn: Binding(get: { sharing }, set: { on in Task { await share(on) } }))
             } footer: {
-                Text("You have Pro. People in this group can scan receipts too; their scans count toward your monthly scans.")
+                Text("When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have \(myCredits).")
             }
         }
         Section {

@@ -2,15 +2,17 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Pro on iOS with StoreKit 2. Everything in OpenSplit is free; Pro only adds
-/// AI receipt reading. The purchase is tied to the account with
-/// appAccountToken, and every transaction is sent to the server, which checks
-/// Apple's signature itself before it turns Pro on.
+/// Receipt credits on iOS with StoreKit 2. Everything in OpenSplit is free; the
+/// one thing that costs real money is AI reading receipt photos, so that runs
+/// on credits. The pack is a consumable (100 receipts, $20, paid once). The
+/// purchase is tied to the account with appAccountToken, and every transaction
+/// is sent to the server, which checks Apple's signature itself before it adds
+/// the credits. A transaction is finished only once the server has it.
 @MainActor
 @Observable
-final class ProStore {
-    /// The auto-renewable subscription in App Store Connect (and OpenSplit.storekit).
-    static let productId = "\(Brand.bundleId).pro.monthly"
+final class CreditStore {
+    /// The consumable in App Store Connect (and OpenSplit.storekit).
+    static let productId = "\(Brand.bundleId).receipts100"
 
     var product: Product?
     var billing: BillingStatus?
@@ -18,9 +20,12 @@ final class ProStore {
     var message: String?
     private var updates: Task<Void, Never>?
 
-    var isPro: Bool { billing?.pro ?? false }
+    var credits: Int { billing?.credits ?? 0 }
+    var packCredits: Int { billing?.pack.credits ?? 100 }
+    /// The App Store's own local price when it is known, else the server's label.
+    var packPrice: String { product?.displayPrice ?? billing?.pack.price ?? "$20" }
 
-    /// Listen for renewals, refunds and purchases made on another device or approved later.
+    /// Listen for purchases approved later (Ask to Buy) or made while the app was closed.
     func start() {
         updates?.cancel()
         updates = Task { [weak self] in
@@ -28,7 +33,11 @@ final class ProStore {
                 await self?.send(result)
             }
         }
-        Task { await load() }
+        Task {
+            // A consumable that was paid for but never reached the server stays unfinished: send it now.
+            for await result in Transaction.unfinished { await send(result) }
+            await load()
+        }
     }
 
     func stop() {
@@ -44,7 +53,7 @@ final class ProStore {
 
     func buy() async {
         guard let product else {
-            message = "Pro is not available in this App Store yet."
+            message = "Receipt credits are not available in this App Store yet."
             return
         }
         if billing == nil { await load() }
@@ -59,8 +68,9 @@ final class ProStore {
             switch try await product.purchase(options: [.appAccountToken(token)]) {
             case .success(let result):
                 await send(result)
+                if message == nil { message = "Thank you! \(packCredits) receipts added. Our Claude bill thanks you too." }
             case .pending:
-                message = "The purchase is waiting for approval. Pro turns on when it is approved."
+                message = "The purchase is waiting for approval. Your credits arrive when it is approved."
             case .userCancelled:
                 break
             @unknown default:
@@ -69,23 +79,6 @@ final class ProStore {
         } catch {
             message = error.localizedDescription
         }
-    }
-
-    /// "Restore purchases": ask the App Store for this Apple ID's subscriptions again.
-    func restore() async {
-        busy = true
-        message = nil
-        defer { busy = false }
-        do {
-            try await AppStore.sync()
-        } catch StoreKitError.userCancelled {
-            // The person closed the Apple ID sheet.
-        } catch {
-            message = error.localizedDescription
-        }
-        for await result in Transaction.currentEntitlements { await send(result) }
-        await load()
-        if billing?.pro != true && message == nil { message = "No Pro subscription was found for this Apple ID." }
     }
 
     /// Send a signed transaction to the server. Finish it when the server has an answer,

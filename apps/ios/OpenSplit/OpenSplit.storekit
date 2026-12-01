@@ -4,7 +4,21 @@
 
   ],
   "products" : [
-
+    {
+      "displayPrice" : "20.0",
+      "familyShareable" : false,
+      "internalID" : "21540003",
+      "localizations" : [
+        {
+          "description" : "100 AI receipt reads. Paid once, no subscription.",
+          "displayName" : "100 receipt credits",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "io.opensplit.app.receipts100",
+      "referenceName" : "Receipt credits (100)",
+      "type" : "Consumable"
+    }
   ],
   "settings" : {
     "_applicationInternalID" : "",
@@ -18,47 +32,7 @@
     ]
   },
   "subscriptionGroups" : [
-    {
-      "id" : "21540001",
-      "localizations" : [
-        {
-          "description" : "AI receipt reading for you and your groups",
-          "displayName" : "OpenSplit Pro",
-          "locale" : "en_US"
-        }
-      ],
-      "name" : "OpenSplit Pro",
-      "subscriptions" : [
-        {
-          "adHocOffers" : [
 
-          ],
-          "codeOffers" : [
-
-          ],
-          "displayPrice" : "4.99",
-          "familyShareable" : false,
-          "groupNumber" : 1,
-          "internalID" : "21540002",
-          "introductoryOffer" : null,
-          "localizations" : [
-            {
-              "description" : "AI receipt reading for you and your groups",
-              "displayName" : "Pro, monthly",
-              "locale" : "en_US"
-            }
-          ],
-          "productID" : "io.opensplit.app.pro.monthly",
-          "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "Pro monthly",
-          "subscriptionGroupID" : "21540001",
-          "type" : "RecurringSubscription",
-          "winbackOffers" : [
-
-          ]
-        }
-      ]
-    }
   ],
   "version" : {
     "major" : 4,

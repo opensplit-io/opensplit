@@ -31,7 +31,7 @@ final class AppState {
 
     let api = APIClient.shared
     let outbox = Outbox.shared
-    let pro = ProStore()
+    let credits = CreditStore()
     private var live: LiveUpdates?
     private let monitor = NWPathMonitor()
     private var flushTimer: Timer?
@@ -84,7 +84,7 @@ final class AppState {
         live?.stop()
         live = LiveUpdates { [weak self] in Task { @MainActor in await self?.refresh() } }
         live?.start()
-        pro.start()
+        credits.start()
         PushRegistration.requestAndRegister()
         flushTimer?.invalidate()
         flushTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
@@ -110,7 +110,7 @@ final class AppState {
     func signOutLocally() {
         live?.stop()
         live = nil
-        pro.stop()
+        credits.stop()
         flushTimer?.invalidate()
         Keychain.delete("session")
         api.clearCache()
