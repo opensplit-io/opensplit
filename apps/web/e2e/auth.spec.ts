@@ -70,6 +70,17 @@ test('a cancelled passkey can be tried again without a new code', async ({ page 
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 });
 
+test('on a computer, "Mobile apps" in the footer folds open the app QR codes', async ({ page }) => {
+  await page.goto('/signin');
+  const toggle = page.getByRole('button', { name: 'Mobile apps' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('iPhone & iPad')).not.toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('iPhone & iPad')).toBeVisible();
+  await expect(page.getByText('Google Play')).toBeVisible();
+});
+
 test('a wrong code is refused', async ({ page }) => {
   const email = `${unique('wrong').replace(/\s/g, '.').toLowerCase()}@example.com`;
   await page.goto('/signin');

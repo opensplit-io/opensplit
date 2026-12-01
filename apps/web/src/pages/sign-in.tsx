@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowLeft, KeyRound, Mail, Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useToast } from '../components/toast';
+import { detectPlatform, MobileAppNudge, MobileAppsPanel, MobileAppsToggle } from '../components/mobile-apps';
 import { Button, ErrorNote, Field, Input } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { codeMessage, messageFor } from '../lib/errors';
@@ -43,6 +44,8 @@ export function SignInPage() {
   const [step, setStep] = useState<Step>({ kind: 'start' });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(search.error ? codeMessage(search.error) : null);
+  const [platform] = useState(detectPlatform);
+  const [appsOpen, setAppsOpen] = useState(false);
   const toast = useToast();
   const [resendAt, setResendAt] = useState(0);
   const resendIn = useCountdown(resendAt);
@@ -213,7 +216,7 @@ export function SignInPage() {
 
         <footer className="mt-6 space-y-1.5 text-center text-xs text-zinc-500">
           <p>{t('signin.openSource', 'Free and open source')}</p>
-          <p className="flex items-center justify-center gap-2">
+          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <a className="inline-flex items-center gap-1 hover:text-zinc-300 hover:underline" href={brand.repository} target="_blank" rel="noreferrer">
               <GitHubIcon />
               GitHub
@@ -226,7 +229,15 @@ export function SignInPage() {
             <a className="hover:text-zinc-300 hover:underline" href="/privacy">
               {t('legal.privacy', 'Privacy')}
             </a>
+            {/* Computers get a quiet link to QR codes; phones get one line below instead. */}
+            {!platform && (
+              <>
+                <span aria-hidden>·</span>
+                <MobileAppsToggle open={appsOpen} onToggle={() => setAppsOpen((o) => !o)} controls="mobile-apps" />
+              </>
+            )}
           </p>
+          {platform ? <MobileAppNudge platform={platform} /> : <MobileAppsPanel open={appsOpen} id="mobile-apps" />}
         </footer>
       </div>
     </div>

@@ -31,5 +31,10 @@
   "android": {
     "applicationId": "io.opensplit.app"
   },
-  "repository": "https://github.com/opensplit-io/opensplit"
+  "repository": "https://github.com/opensplit-io/opensplit",
+  "stores": {
+    "$comment": "Store listing URLs. null until the app is live: the website then says 'Coming soon'.",
+    "appStore": null,
+    "googlePlay": null
+  }
 }

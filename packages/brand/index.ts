@@ -22,6 +22,8 @@ export interface Brand {
   apple: { servicesId: string };
   android: { applicationId: string };
   repository: string;
+  /** Store listing URLs; null until the app is live there. */
+  stores: { appStore: string | null; googlePlay: string | null };
 }
 
 export const brand: Brand = data;
