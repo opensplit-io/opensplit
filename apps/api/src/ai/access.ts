@@ -49,8 +49,10 @@ export function operatorConfig(env: Env): { config: AiConfig; retryModel: string
   }
   if (devToolsEnabled(env) && env.BRIDGE_API_KEY) {
     return {
+      // The router's Anthropic Messages endpoint: it honours the JSON schema
+      // (its OpenAI-style endpoint does not, for Claude models).
       config: {
-        provider: 'openai',
+        provider: 'anthropic',
         apiKey: env.BRIDGE_API_KEY,
         baseUrl: env.BRIDGE_BASE_URL ?? 'https://router.bridgedesktop.com/v1',
         model: env.AI_MODEL ?? 'anthropic/claude-sonnet-5.5',

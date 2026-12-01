@@ -126,9 +126,11 @@
         "APPLE_KEY_ID": "PV8Z5XV7B4",
         "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
         "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
-        // Receipt reading goes through the Bridge router: one OpenAI-compatible
-        // endpoint for Claude and OpenAI models. The key is the AI_API_KEY secret.
-        "AI_PROVIDER": "openai",
+        // Receipt reading goes through the Bridge router (the AI_API_KEY secret).
+        // Claude models use its Anthropic Messages endpoint, which honours the
+        // JSON schema. For an OpenAI model, set AI_PROVIDER "openai" and an
+        // "openai/..." AI_MODEL: the same base URL serves chat completions.
+        "AI_PROVIDER": "anthropic",
         "AI_BASE_URL": "https://router.bridgedesktop.com/v1",
         "AI_MODEL": "anthropic/claude-sonnet-5.5",
         "AI_RETRY_MODEL": "anthropic/claude-opus-5.5"

@@ -21,6 +21,12 @@ struct ReceiptView: View {
     @State private var showSave = false
     @State private var showShare = false
     @State private var words = ""
+    /// The photo just chosen or scanned, shown as a thumbnail (the server copy needs auth to load).
+    @State private var preview: UIImage?
+    @State private var dictation = Dictation()
+
+    /// A nod to the Japan trip. Names must match the people on the receipt.
+    static let wordsPlaceholder = "e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
 
     private var meId: String { app.me?.id ?? "" }
     private var aiOn: Bool { ai?.availability.available ?? false }
@@ -77,13 +83,30 @@ struct ReceiptView: View {
         }
         .onChange(of: photo) { _, item in
             guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    await upload(image)
-                }
-                photo = nil
-            }
+            photo = nil
+            Task { await usePhoto(item) }
         }
+        .onDisappear { dictation.stop() }
+    }
+
+    /// What the photo row says: what is happening now, or why AI reading is off.
+    private func photoStatus(_ r: Receipt) -> String {
+        switch busy {
+        case "photo": return "Opening the photo…"
+        case "upload": return "Uploading the photo…"
+        case "scan": return "Reading the receipt… this takes a few seconds."
+        default: break
+        }
+        if aiOn {
+            if ai?.availability.via == "shared" { return "Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves." }
+            if ai?.availability.via == "operator" { return "Take a photo and the items fill in by themselves. Uses 1 of your \(ai?.credits ?? 0) receipt credits." }
+            return "Take a photo and the items fill in by themselves."
+        }
+        // Say why AI is off, so a chosen photo does not look like it did nothing.
+        if let reason = ai?.availability.reason {
+            return (r.hasImage ? "Photo added. " : "") + ErrorText.message(code: reason)
+        }
+        return r.hasImage ? "Photo added. Type the items, then everyone taps what they had." : "Type the items, then everyone taps what they had."
     }
 
     @ViewBuilder
@@ -94,22 +117,30 @@ struct ReceiptView: View {
         } else {
             Section {
                 HStack(spacing: 12) {
-                    Image(systemName: r.hasImage ? "photo.fill" : "camera")
-                        .font(.title2)
-                        .frame(width: 44, height: 44)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-                    Text(busy == "scan" ? "Reading the receipt… this takes a few seconds."
-                        : aiOn ? (ai?.availability.via == "shared" ? "Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves."
-                            : ai?.availability.via == "operator" ? "Take a photo and the items fill in by themselves. Uses 1 of your \(ai?.credits ?? 0) receipt credits."
-                            : "Take a photo and the items fill in by themselves.")
-                        : "Type the items, then everyone taps what they had.")
+                    Group {
+                        if let preview {
+                            Image(uiImage: preview).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: r.hasImage ? "photo.fill" : "camera").font(.title2)
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    Text(photoStatus(r))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photoStatus")
+                    if ["photo", "upload", "scan"].contains(busy ?? "") {
+                        Spacer()
+                        ProgressView()
+                    }
                 }
                 if VNDocumentCameraViewController.isSupported {
                     Button { showScanner = true } label: { Label(r.hasImage ? "Scan again" : "Scan the receipt", systemImage: "doc.viewfinder") }
                 }
                 PhotosPicker(selection: $photo, matching: .images) { Label("Choose a photo", systemImage: "photo.on.rectangle") }
+                    .disabled(busy != nil)
                 if r.hasImage && aiOn {
                     Button { Task { await scan() } } label: { Label(r.items.isEmpty ? "Read it" : "Read again", systemImage: "sparkles") }
                         .disabled(busy != nil)
@@ -199,10 +230,30 @@ struct ReceiptView: View {
                         .disabled(r.unclaimed > 0)
                 }
                 if aiOn {
-                    Section("Or say who had what") {
-                        TextField("Ben and I shared the nachos, Kim had the burger", text: $words, axis: .vertical).lineLimit(2...4)
-                        Button { Task { await assign() } } label: { Label("Assign", systemImage: "sparkles") }
-                            .disabled(words.trimmed.count < 3 || busy != nil)
+                    Section {
+                        TextField(Self.wordsPlaceholder, text: $words, axis: .vertical)
+                            .lineLimit(3...6)
+                            .accessibilityIdentifier("assignWords")
+                        HStack {
+                            // Two buttons in one row: borderless, so each takes its own taps.
+                            Button { toggleDictation() } label: {
+                                Label(dictation.isListening ? "Stop" : "Dictate", systemImage: dictation.isListening ? "stop.circle.fill" : "mic.fill")
+                                    .foregroundStyle(dictation.isListening ? .red : Theme.banana)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("dictate")
+                            Spacer()
+                            Button { Task { await assign() } } label: { Label("Assign", systemImage: "sparkles") }
+                                .buttonStyle(.borderless)
+                                .disabled(words.trimmed.count < 3 || busy != nil)
+                        }
+                        if let problem = dictation.error {
+                            Text(problem).font(.footnote).foregroundStyle(.red)
+                        }
+                    } header: {
+                        Text("Or say who had what")
+                    } footer: {
+                        Text(dictation.isListening ? "Listening… say who had what, then tap Stop." : "Type it, or tap Dictate and say it. Use the names of the people on this receipt.")
                     }
                 }
             }
@@ -277,15 +328,47 @@ struct ReceiptView: View {
         }
     }
 
+    /// A photo from the library. Every step shows progress, and a failure says so.
+    private func usePhoto(_ item: PhotosPickerItem) async {
+        busy = "photo"
+        error = nil
+        let image: UIImage?
+        do {
+            image = try await item.loadTransferable(type: Data.self).flatMap(UIImage.init(data:))
+        } catch {
+            image = nil
+        }
+        busy = nil
+        guard let image else {
+            error = "That photo could not be opened. Try another one, or scan the receipt."
+            return
+        }
+        await upload(image)
+    }
+
     private func upload(_ image: UIImage) async {
         guard let data = image.preparedForUpload() else {
             error = ErrorText.message(code: "bad_image_type")
             return
         }
+        preview = image
         await run("upload") {
             try await APIClient.shared.upload("/api/receipts/\(receiptId)/image", body: data, contentType: "image/jpeg", as: Receipt.self)
         }
-        if aiOn, receipt?.items.isEmpty == true { await scan() }
+        guard error == nil else { return }
+        if aiOn, receipt?.items.isEmpty == true {
+            await scan()
+        } else {
+            app.show(aiOn ? "Photo added" : "Photo added. Type the items.")
+        }
+    }
+
+    private func toggleDictation() {
+        if dictation.isListening {
+            dictation.stop()
+        } else {
+            Task { await dictation.start(prefix: words) { words = $0 } }
+        }
     }
 
     private func scan() async {
@@ -298,6 +381,7 @@ struct ReceiptView: View {
     }
 
     private func assign() async {
+        dictation.stop()
         let text = words.trimmed
         await run("assign") { try await APIClient.shared.send("POST", "/api/receipts/\(receiptId)/assign", json: ["text": .string(text)], as: Receipt.self) }
         if error == nil { words = "" }

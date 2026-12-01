@@ -12,7 +12,7 @@ export interface AiConfig {
   provider: ProviderKind;
   apiKey: string;
   model: string;
-  /** OpenAI-compatible only: base URL ending in /v1. */
+  /** Base URL ending in /v1. Default: the provider's own API. Set it for a router or a self-hosted server. */
   baseUrl?: string | undefined;
 }
 
@@ -81,7 +81,9 @@ async function callAnthropic(config: AiConfig, request: JsonRequest, fetcher: ty
     content.push({ type: 'image', source: { type: 'base64', media_type: request.image.mediaType, data: request.image.base64 } });
   }
   content.push({ type: 'text', text: request.text });
-  const response = await fetcher('https://api.anthropic.com/v1/messages', {
+  // A router (Bridge, for example) serves the same Messages API under its own base URL.
+  const base = (config.baseUrl ?? 'https://api.anthropic.com/v1').replace(/\/+$/, '');
+  const response = await fetcher(`${base}/messages`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': config.apiKey, 'anthropic-version': '2026-10-21' },
     body: JSON.stringify({
@@ -108,6 +110,12 @@ async function callAnthropic(config: AiConfig, request: JsonRequest, fetcher: ty
     inputTokens: body.usage?.input_tokens ?? 0,
     outputTokens: body.usage?.output_tokens ?? 0,
   };
+}
+
+/** Some OpenAI-compatible servers wrap JSON in a ```json block even when asked for a schema. */
+export function stripFence(text: string): string {
+  const match = /^\s*```(?:json)?\s*\n?([\s\S]*?)\n?\s*```\s*$/.exec(text);
+  return match ? match[1]! : text;
 }
 
 async function callOpenAi(config: AiConfig, request: JsonRequest, fetcher: typeof fetch): Promise<JsonResponse> {
@@ -138,7 +146,7 @@ async function callOpenAi(config: AiConfig, request: JsonRequest, fetcher: typeo
   if (message?.refusal) throw new AiError('ai_refused', 'the model would not read this image');
   if (!message?.content) throw new AiError('ai_failed', 'the model gave no answer');
   return {
-    data: JSON.parse(message.content) as unknown,
+    data: JSON.parse(stripFence(message.content)) as unknown,
     model: config.model,
     inputTokens: body.usage?.prompt_tokens ?? 0,
     outputTokens: body.usage?.completion_tokens ?? 0,

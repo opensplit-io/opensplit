@@ -63,6 +63,8 @@ targets:
               - com.googleusercontent.apps.920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7
         NSCameraUsageDescription: OpenSplit uses the camera to take a photo of a receipt, so you can split it.
         NSPhotoLibraryUsageDescription: OpenSplit opens a receipt photo you choose, so you can split it.
+        NSMicrophoneUsageDescription: OpenSplit listens only while you dictate who had what on a receipt.
+        NSSpeechRecognitionUsageDescription: OpenSplit turns what you say into text, so you can say who had what on a receipt.
         NSAppTransportSecurity:
           # Debug builds talk to the local dev server (http://localhost:5173).
           NSAllowsLocalNetworking: true
@@ -112,6 +114,21 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.opensplit.app.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  # End-to-end flows in the simulator against the local dev server. Not part of
+  # the default test run (they need the server and test data); run them with
+  # the OpenSplitUITests scheme.
+  OpenSplitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OpenSplitUITests]
+    dependencies:
+      - target: OpenSplit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.opensplit.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: OpenSplit
+
 schemes:
   OpenSplit:
     build:
@@ -125,3 +142,13 @@ schemes:
       # Connect. The server accepts these only in local dev (APPLE_EXTRA_ROOT_CA_B64
       # with Xcode's StoreKit certificate; see docs/billing.md).
       storeKitConfiguration: OpenSplit/OpenSplit.storekit
+
+  # The simulator flows (OpenSplitUITests/README.md says what they need).
+  OpenSplitUITests:
+    build:
+      targets:
+        OpenSplit: all
+        OpenSplitUITests: [test]
+    test:
+      config: Debug
+      targets: [OpenSplitUITests]

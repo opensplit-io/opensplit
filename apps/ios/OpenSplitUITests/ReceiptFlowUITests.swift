@@ -1,0 +1,92 @@
+import XCTest
+
+/// Drives the receipt flow in the simulator against the local dev server:
+/// demo sign-in, open a group, split a receipt, choose a photo from the
+/// library, let the AI read it, then say who had what.
+///
+/// Needs: the dev server on http://localhost:5173 with an AI key, a group named
+/// "Japan trip" for the "Demo" user, and a receipt photo in the simulator's
+/// library (`xcrun simctl addmedia`). Screenshots go to TEST_RUNNER_SHOT_DIR
+/// when it is set.
+final class ReceiptFlowUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private var shots = 0
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            shots += 1
+            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%02d-%@.png", shots, name)))
+        }
+    }
+
+    func testChoosePhotoReadAndAssign() throws {
+        // Sign in (demo) unless already signed in.
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) {
+            demo.tap()
+        }
+        let groupsTab = app.tabBars.buttons["Groups"]
+        XCTAssertTrue(groupsTab.waitForExistence(timeout: 15), "signed in")
+        groupsTab.tap()
+
+        let group = app.staticTexts["Japan trip"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 10), "Japan trip group listed")
+        group.tap()
+
+        let split = app.buttons["Split a receipt"]
+        XCTAssertTrue(split.waitForExistence(timeout: 10))
+        split.tap()
+
+        let choose = app.buttons["Choose a photo"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 10), "receipt sheet open")
+        shot("receipt-empty")
+        choose.tap()
+
+        // The system photo picker runs out of process; its images are still reachable.
+        // The newest photo (the receipt added with simctl addmedia) has today's date in its label.
+        let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 15), "photo picker shows the library")
+        let month = Date().formatted(.dateTime.month(.wide))
+        let today = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' AND label CONTAINS %@", month)).firstMatch
+        shot("photo-picker")
+        // The picker's grid lives in another process, so XCTest calls it "not hittable": tap its position.
+        (today.exists ? today : photos.firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        // Something must happen right away: a status line, then the items.
+        let status = app.staticTexts["photoStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        shot("after-choosing")
+
+        let ramen = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'ramen'")).firstMatch
+        XCTAssertTrue(ramen.waitForExistence(timeout: 120), "the AI read the items (status: \(status.label))")
+        shot("items-read")
+
+        // Say who had what (typed here; Dictate needs a real microphone).
+        // A multi-line TextField can show up as a text field or a text view: match either.
+        let words = app.descendants(matching: .any).matching(identifier: "assignWords").firstMatch
+        for _ in 0..<10 where !words.exists || !words.isHittable { app.swipeUp() }
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "who-had-what field")
+        XCTAssertTrue(app.buttons["dictate"].exists, "Dictate button")
+        shot("who-had-what")
+        words.tap()
+        words.typeText("Sara had the ramen, Ray had the oolong tea, Kevin had the beer, Chad had the hot potato, and I had the yuzu cocktail")
+        app.buttons["Assign"].tap()
+
+        let claimed = app.staticTexts["Everything is claimed."].firstMatch
+        let claimedText = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Everything is claimed'")).firstMatch
+        XCTAssertTrue(claimedText.waitForExistence(timeout: 90) || claimed.exists, "every item has someone")
+        app.swipeDown()
+        shot("assigned")
+    }
+}

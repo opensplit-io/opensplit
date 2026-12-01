@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanAmountText, interpretScan } from '../src/ai/receipt';
-import { costMicros } from '../src/ai/provider';
+import { askJson, costMicros, stripFence } from '../src/ai/provider';
 import { call, type CallOptions } from './helpers/http';
 import { makeUser, type TestUser } from './helpers/users';
 
@@ -65,6 +65,26 @@ async function setCredits(user: TestUser, credits: number) {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe('AI providers', () => {
+  it('unwraps a ```json block from an OpenAI-compatible answer', () => {
+    expect(stripFence('```json\n{"ok": true}\n```')).toBe('{"ok": true}');
+    expect(stripFence('```\n[1, 2]\n```')).toBe('[1, 2]');
+    expect(stripFence('{"ok": true}')).toBe('{"ok": true}');
+  });
+
+  it('sends Anthropic calls to a router base URL when one is set', async () => {
+    const urls: string[] = [];
+    const fetcher = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }], usage: { input_tokens: 1, output_tokens: 1 } });
+    }) as typeof fetch;
+    const request = { system: 's', text: 't', schema: {}, schemaName: 'x' };
+    await askJson({ provider: 'anthropic', apiKey: 'k', model: 'm', baseUrl: 'https://router.example/v1/' }, request, fetcher);
+    await askJson({ provider: 'anthropic', apiKey: 'k', model: 'm' }, request, fetcher);
+    expect(urls).toEqual(['https://router.example/v1/messages', 'https://api.anthropic.com/v1/messages']);
+  });
+});
 
 describe('reading amounts', () => {
   it('handles decimal commas, thousands and 0- and 3-decimal currencies', () => {

@@ -1,10 +1,13 @@
 import { hostname } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
 const machine = hostname();
+// fileURLToPath, not .pathname: the repo folder may contain spaces ("Splitwise Clone").
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const server = {
   // Loopback only: Bridge's tunnels and the tailnet deliver to 127.0.0.1.
   host: '127.0.0.1',
@@ -14,7 +17,14 @@ const server = {
   allowedHosts: [machine, machine.replace(/\.local$/, ''), '.ts.net', 'localhost'],
 };
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => {
+  // Local dev only: the Bridge router key in the repo's gitignored .env reads
+  // receipts (the API's dev fallback, see apps/api/src/ai/access.ts). It is
+  // passed in memory and never written to a file; a build never sees it.
+  const local = command === 'serve' ? loadEnv(mode, repoRoot, 'BRIDGE_') : {};
+  const devVars = local.BRIDGE_API_KEY ? { BRIDGE_API_KEY: local.BRIDGE_API_KEY, ...(local.BRIDGE_BASE_URL ? { BRIDGE_BASE_URL: local.BRIDGE_BASE_URL } : {}) } : null;
+
+  return {
   plugins: [
     react(),
     tailwindcss(),
@@ -24,6 +34,7 @@ export default defineConfig({
       configPath: '../api/wrangler.jsonc',
       inspectorPort: 9229,
       persistState: { path: '.wrangler/state' },
+      ...(devVars ? { config: (config) => ({ vars: { ...config.vars, ...devVars } }) } : {}),
     }),
   ],
   server,
@@ -37,4 +48,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });

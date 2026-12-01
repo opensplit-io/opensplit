@@ -1,7 +1,10 @@
 package io.opensplit.app.ui.screens
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
+import android.speech.RecognizerIntent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Functions
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -104,6 +108,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+
+/** A nod to the Japan trip. The names must match the people on the receipt. */
+private const val WORDS_PLACEHOLDER = "e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
 
 /**
  * Split a receipt. Everyone opens the same receipt on their own phone (link or
@@ -189,6 +196,25 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { uploadUri(it) } }
+
+    // Dictation: Android's own speech screen (it asks for the microphone itself). The words go after what is typed.
+    val dictate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrEmpty()) {
+            words = if (words.isBlank()) spoken else "${words.trim()} $spoken"
+        }
+    }
+
+    fun startDictation() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say who had what")
+        try {
+            dictate.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            error = "Dictation is not available on this phone. Use the microphone on the keyboard instead."
+        }
+    }
 
     fun openScanner() {
         val options = GmsDocumentScannerOptions.Builder()
@@ -409,8 +435,13 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                     BananaButton("Save as expense", { mode = "save" }, Modifier.weight(1f), icon = Icons.Rounded.CheckCircle, enabled = r.unclaimed == 0L, compact = true)
                 }
                 if (aiOn) {
-                    Panel(title = "Or say who had what") {
-                        InlineField(words, { words = it }, "Ben and I shared the nachos, Kim had the burger", singleLine = false)
+                    Panel(title = "Or say who had what", footer = "Type it, or tap Dictate and say it. Use the names of the people on this receipt.") {
+                        InlineField(words, { words = it }, WORDS_PLACEHOLDER, singleLine = false)
+                        Hairline()
+                        ListRow(
+                            onClick = if (busy == null) ({ startDictation() }) else null,
+                            leading = { Icon(Icons.Rounded.Mic, null, tint = Palette.Banana) },
+                        ) { RowTitle("Dictate", color = Palette.Banana) }
                         Hairline()
                         ListRow(
                             onClick = if (words.trim().length >= 3 && busy == null) ({

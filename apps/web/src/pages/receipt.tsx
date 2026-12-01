@@ -1,6 +1,6 @@
 import { CURRENCIES, formatAmount, parseAmount } from '@opensplit/core';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Camera, Copy, CreditCard, MessageCircle, Pencil, Plus, QrCode, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Camera, Copy, CreditCard, MessageCircle, Mic, Pencil, Plus, QrCode, Sparkles, Square, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { renderSVG } from 'uqr';
 import { useApp } from '../components/app-context';
@@ -11,10 +11,14 @@ import { api, ApiError } from '../lib/api';
 import { startTopUp } from '../lib/billing';
 import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
+import { useDictation } from '../lib/dictation';
 import { useT } from '../lib/i18n';
 import { prepareImage } from '../lib/image';
 import { queryClient, refreshAll, useAiStatus, useBilling, useReceipt } from '../lib/query';
 import type { Receipt, ReceiptExtra, User } from '../lib/types';
+
+/** A nod to the Japan trip. The names must match the people on the receipt. */
+const WORDS_PLACEHOLDER = 'e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail';
 
 /**
  * Split a receipt. Everyone in the group can open this page on their own
@@ -52,6 +56,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'edit' | 'share' | 'save' | null>(null);
   const [words, setWords] = useState('');
+  const dictation = useDictation();
   const fileInput = useRef<HTMLInputElement>(null);
   const people = useMemo(() => new Map(r.people.map((p) => [p.id, p])), [r.people]);
   const name = (id: string) => (id === me.id ? t('common.you', 'You') : (people.get(id)?.name.split(' ')[0] ?? '?'));
@@ -123,6 +128,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const assign = (event: FormEvent) => {
     event.preventDefault();
     if (words.trim().length < 3) return;
+    dictation.stop();
     void run('assign', async () => {
       const next = await api<Receipt & { assigned: number }>(`/api/receipts/${r.id}/assign`, { json: { text: words.trim() } });
       toast.show(t('receipt.assigned', 'Assigned {{n}} items', { n: next.assigned }));
@@ -365,13 +371,28 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                   id="assign-words"
                   value={words}
                   onChange={(e) => setWords(e.target.value)}
-                  placeholder={t('receipt.wordsPlaceholder', 'Ben and I shared the nachos, Kim had the burger and two beers')}
-                  className="min-h-16"
+                  placeholder={t('receipt.wordsPlaceholder', WORDS_PLACEHOLDER)}
+                  className="min-h-20"
                   maxLength={2000}
                 />
-                <Button type="submit" size="sm" icon={<Sparkles className="size-4" />} busy={busy === 'assign'} disabled={words.trim().length < 3}>
-                  {t('receipt.assign', 'Assign')}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" size="sm" icon={<Sparkles className="size-4" />} busy={busy === 'assign'} disabled={words.trim().length < 3}>
+                    {t('receipt.assign', 'Assign')}
+                  </Button>
+                  {dictation.supported && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={dictation.listening ? 'danger' : 'secondary'}
+                      icon={dictation.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
+                      onClick={() => (dictation.listening ? dictation.stop() : dictation.start(words, setWords))}
+                    >
+                      {dictation.listening ? t('receipt.dictateStop', 'Stop') : t('receipt.dictate', 'Dictate')}
+                    </Button>
+                  )}
+                  {dictation.listening && <span className="text-xs text-zinc-500">{t('receipt.listening', 'Listening… say who had what.')}</span>}
+                </div>
+                <ErrorNote>{dictation.error}</ErrorNote>
               </form>
             )}
           </div>
