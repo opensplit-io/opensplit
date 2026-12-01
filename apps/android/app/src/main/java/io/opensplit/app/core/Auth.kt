@@ -14,7 +14,9 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.opensplit.app.BuildConfig
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -68,20 +70,44 @@ object Auth {
         Api.sendUnit("POST", "/api/auth/email/start", buildJsonObject { put("email", email) })
     }
 
-    /** Step 2: the code confirms the email, then the phone makes a passkey. */
-    suspend fun createPasskey(activity: Activity, email: String, code: String, name: String?): SessionResponse {
+    /** What a checked email code gives back: the passkey to create, and for whom. */
+    class VerifiedCode(
+        /** "new", "claim" (a friend added this email first) or "recovery". */
+        val mode: String,
+        /** A claimed placeholder's current name, to prefill the name step. */
+        val suggestedName: String?,
+        internal val challengeId: String,
+        internal val options: JsonObject,
+    ) {
+        val needsName: Boolean get() = mode != "recovery"
+    }
+
+    /**
+     * Step 2: check the code. It is used up here, and nobody is signed in yet.
+     * The passkey must follow within 5 minutes (the server's challenge lifetime).
+     */
+    suspend fun verifyCode(email: String, code: String): VerifiedCode {
         val start: JsonObject = Api.send("POST", "/api/auth/email/verify", buildJsonObject {
             put("email", email)
             put("code", code)
-            if (!name.isNullOrBlank()) put("name", name)
         })
-        val options = start.getValue("options").jsonObject
-        val response = CredentialManager.create(activity).createCredential(activity, CreatePublicKeyCredentialRequest(options.toString()))
+        return VerifiedCode(
+            mode = start["mode"]?.jsonPrimitive?.content ?: "new",
+            suggestedName = (start["suggestedName"] as? JsonPrimitive)?.contentOrNull,
+            challengeId = start.getValue("challengeId").jsonPrimitive.content,
+            options = start.getValue("options").jsonObject,
+        )
+    }
+
+    /** Step 3: the phone makes a passkey and signs in. `accountName` is for new accounts and claims. */
+    suspend fun finishPasskey(activity: Activity, verified: VerifiedCode, accountName: String? = null): SessionResponse {
+        val response = CredentialManager.create(activity).createCredential(activity, CreatePublicKeyCredentialRequest(verified.options.toString()))
             as? CreatePublicKeyCredentialResponse ?: throw ApiError(400, "passkey_invalid")
         return Api.send("POST", "/api/auth/passkey/register/verify", buildJsonObject {
-            put("challengeId", start.getValue("challengeId").jsonPrimitive.content)
+            put("challengeId", verified.challengeId)
             put("response", AppJson.parseToJsonElement(response.registrationResponseJson))
             put("session", "bearer")
+            if (!accountName.isNullOrBlank()) put("accountName", accountName)
         })
     }
 

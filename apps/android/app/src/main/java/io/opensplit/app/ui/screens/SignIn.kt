@@ -122,7 +122,8 @@ fun SignInScreen(app: AppState) {
                     GhostButton("Continue with Google", { run { Auth.google(context.findActivity()) } }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Login, enabled = !busy)
                 }
                 BananaButton("Sign in with a passkey", { run { Auth.passkey(context.findActivity()) } }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Key, enabled = !busy)
-                TextButton(onClick = { showEmail = true }, modifier = Modifier.fillMaxWidth()) {
+                // Set apart from the sign-in buttons above: this one starts a new account.
+                TextButton(onClick = { showEmail = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     Text("New here? Create an account with your email", color = Palette.Banana)
                 }
                 if (busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Palette.Banana, modifier = Modifier.size(24.dp)) }
@@ -149,30 +150,65 @@ fun SignInScreen(app: AppState) {
     }
 }
 
-/** A new account (or a lost passkey): confirm the email with a code, then the phone saves a passkey. */
+private enum class SignUpStep { Email, Code, Name }
+
+/**
+ * A new account (or a lost passkey), one question per step: the email, the
+ * code, then (new accounts only) a name. Then the phone saves a passkey.
+ */
 @Composable
 private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var step by remember { mutableStateOf(SignUpStep.Email) }
     var email by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var sent by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var verified by remember { mutableStateOf<Auth.VerifiedCode?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val canContinue = when (step) {
+        SignUpStep.Email -> email.isNotBlank()
+        SignUpStep.Code -> code.length == 6
+        SignUpStep.Name -> name.isNotBlank()
+    }
+
+    fun go(next: SignUpStep) {
+        error = null
+        step = next
+    }
+
+    suspend fun finish(result: Auth.VerifiedCode, accountName: String?) {
+        val session = Auth.finishPasskey(context.findActivity(), result, accountName)
+        onClose()
+        app.signedIn(session)
+    }
+
     fun next() {
+        if (!canContinue || busy) return
         busy = true
         error = null
         scope.launch {
             try {
-                if (!sent) {
-                    Auth.sendCode(email.trim())
-                    sent = true
-                } else {
-                    val session = Auth.createPasskey(context.findActivity(), email.trim(), code.trim(), name.trim())
-                    onClose()
-                    app.signedIn(session)
+                when (step) {
+                    SignUpStep.Email -> {
+                        Auth.sendCode(email.trim())
+                        code = ""
+                        go(SignUpStep.Code)
+                    }
+                    SignUpStep.Code -> {
+                        val result = Auth.verifyCode(email.trim(), code)
+                        if (result.needsName) {
+                            verified = result
+                            if (name.isBlank()) name = result.suggestedName.orEmpty()
+                            go(SignUpStep.Name)
+                        } else {
+                            // Someone who already has an account just makes a new passkey: no name to ask.
+                            finish(result, null)
+                        }
+                    }
+                    SignUpStep.Name -> verified?.let { finish(it, name.trim()) } ?: go(SignUpStep.Email)
                 }
             } catch (e: Throwable) {
                 if (!Auth.isCancellation(e)) error = ErrorText.message(e)
@@ -182,25 +218,70 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
         }
     }
 
+    fun resend() {
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                Auth.sendCode(email.trim())
+                code = ""
+                app.show("New code sent")
+            } catch (e: Throwable) {
+                error = ErrorText.message(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     SheetScaffold(
-        title = "Create an account",
+        title = if (step == SignUpStep.Name) "Your name" else "Create an account",
         onClose = onClose,
-        confirm = if (sent) "Create passkey" else "Send code",
-        confirmEnabled = !busy && email.isNotBlank() && (!sent || code.trim().length >= 6),
+        confirm = when (step) {
+            SignUpStep.Email -> "Send code"
+            SignUpStep.Code -> "Continue"
+            SignUpStep.Name -> "Create passkey"
+        },
+        confirmEnabled = !busy && canContinue,
         busy = busy,
         onConfirm = ::next,
     ) {
-        Field(email, { email = it }, "Email", keyboard = KeyboardType.Email, enabled = !sent)
-        if (sent) {
-            Field(code, { code = it.filter { c -> c.isDigit() }.take(6) }, "6-digit code", keyboard = KeyboardType.NumberPassword)
-            Field(name, { name = it }, "Your name")
+        Text(
+            when (step) {
+                SignUpStep.Email -> "Your email"
+                SignUpStep.Code -> "Check your email"
+                SignUpStep.Name -> "What should we call you?"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when (step) {
+            SignUpStep.Email -> Field(email, { email = it }, "Email", keyboard = KeyboardType.Email)
+            SignUpStep.Code -> Field(
+                code,
+                { code = it.filter { c -> c.isDigit() }.take(6) },
+                "6-digit code",
+                keyboard = KeyboardType.NumberPassword,
+                textStyle = MaterialTheme.typography.headlineSmall,
+            )
+            SignUpStep.Name -> Field(name, { name = it }, "Your name")
         }
         Text(
-            if (sent) "We sent a code to ${email.trim()}. Then your phone saves a passkey for OpenSplit: no password."
-            else "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps.",
+            when (step) {
+                SignUpStep.Email -> "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps."
+                SignUpStep.Code -> "We sent a code to ${email.trim()}. It works for 10 minutes."
+                SignUpStep.Name -> "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for OpenSplit: no password."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = Palette.Muted,
         )
         ErrorNote(error)
+        if (step == SignUpStep.Code) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Back to the email, to fix a typo. (From the name step the code is used up, so Close starts over.)
+                TextButton(onClick = { go(SignUpStep.Email) }, enabled = !busy) { Text("Change email", color = Palette.Muted) }
+                TextButton(onClick = ::resend, enabled = !busy) { Text("Send a new code", color = Palette.Banana) }
+            }
+        }
     }
 }

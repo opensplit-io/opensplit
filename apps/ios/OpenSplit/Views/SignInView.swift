@@ -60,9 +60,10 @@ struct SignInView: View {
                     .buttonStyle(.bordered)
                     .disabled(busy)
 
+                    // Set apart from the three sign-in buttons above: this one starts a new account.
                     Button("New here? Create an account with your email") { showEmail = true }
                         .font(.footnote)
-                        .padding(.top, 4)
+                        .padding(.top, 16)
                 }
 
                 if busy { ProgressView() }
@@ -135,69 +136,160 @@ struct SignInView: View {
     }
 }
 
-/// A new account (or a lost passkey): confirm the email with a code, then the phone saves a passkey.
+/// A new account (or a lost passkey), one question per step: the email, the
+/// code, then (new accounts only) a name. Then the phone saves a passkey.
 struct EmailSignUpView: View {
+    private enum Step { case email, code, name }
+
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @State private var step = Step.email
     @State private var email = ""
-    @State private var name = ""
     @State private var code = ""
-    @State private var sent = false
+    @State private var name = ""
+    @State private var verified: Auth.VerifiedCode?
     @State private var busy = false
     @State private var error: String?
+    @FocusState private var focused: Bool
 
     var body: some View {
         Form {
             Section {
-                TextField("Email", text: $email)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .disabled(sent)
-                if sent {
+                switch step {
+                case .email:
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused)
+                        .onSubmit { Task { await next() } }
+                case .code:
                     TextField("6-digit code", text: $code)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
+                        .font(.title2.monospacedDigit())
+                        .focused($focused)
+                        .onChange(of: code) { _, value in code = String(value.filter(\.isNumber).prefix(6)) }
+                case .name:
                     TextField("Your name", text: $name)
                         .textContentType(.name)
+                        .focused($focused)
+                        .onSubmit { Task { await next() } }
                 }
+            } header: {
+                Text(header)
             } footer: {
-                Text(sent
-                    ? "We sent a code to \(email.trimmed). Then your phone saves a passkey for \(Brand.name): no password."
-                    : "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps.")
+                Text(footer)
             }
             if let error {
                 Section { Text(error).foregroundStyle(.red) }
             }
             Section {
-                Button(sent ? "Create passkey" : "Send code") { Task { await next() } }
-                    .disabled(busy || email.trimmed.isEmpty || (sent && code.trimmed.count < 6))
+                Button(buttonTitle) { Task { await next() } }
+                    .disabled(busy || !canContinue)
                 if busy { ProgressView() }
+                if step == .code {
+                    Button("Send a new code") { Task { await resend() } }.disabled(busy)
+                }
             }
         }
-        .navigationTitle("Create an account")
+        .navigationTitle(step == .name ? "Your name" : "Create an account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            if step == .code {
+                // Back to the email, to fix a typo. (From the name step the code is used up, so Cancel starts over.)
+                ToolbarItem(placement: .topBarLeading) { Button("Back") { go(.email) } }
+            }
+        }
+        .onAppear { focused = true }
+    }
+
+    private var header: String {
+        switch step {
+        case .email: "Email"
+        case .code: "Check your email"
+        case .name: "What should we call you?"
         }
     }
 
+    private var footer: String {
+        switch step {
+        case .email: "We send a 6-digit code to confirm your email. Lost your passkey? Use the same steps."
+        case .code: "We sent a code to \(email.trimmed). It works for 10 minutes."
+        case .name: "Your email is confirmed. Friends see this name on shared expenses. You can change it later. Then your phone saves a passkey for \(Brand.name): no password."
+        }
+    }
+
+    private var buttonTitle: String {
+        switch step {
+        case .email: "Send code"
+        case .code: "Continue"
+        case .name: "Create passkey"
+        }
+    }
+
+    private var canContinue: Bool {
+        switch step {
+        case .email: !email.trimmed.isEmpty
+        case .code: code.count == 6
+        case .name: !name.trimmed.isEmpty
+        }
+    }
+
+    private func go(_ next: Step) {
+        error = nil
+        step = next
+        focused = true
+    }
+
     private func next() async {
+        guard canContinue, !busy else { return }
         busy = true
         error = nil
         defer { busy = false }
         do {
-            if !sent {
+            switch step {
+            case .email:
                 try await Auth.sendCode(email: email.trimmed)
-                sent = true
-            } else {
-                let session = try await Auth.createPasskey(email: email.trimmed, code: code.trimmed, name: name.trimmed)
-                dismiss()
-                await app.signedIn(session)
+                code = ""
+                go(.code)
+            case .code:
+                let result = try await Auth.verifyCode(email: email.trimmed, code: code)
+                if result.needsName {
+                    verified = result
+                    if name.trimmed.isEmpty { name = result.suggestedName ?? "" }
+                    go(.name)
+                } else {
+                    // Someone who already has an account just makes a new passkey: no name to ask.
+                    try await finish(result, name: nil)
+                }
+            case .name:
+                guard let verified else { return go(.email) }
+                try await finish(verified, name: name.trimmed)
             }
         } catch {
             if !isCancellation(error) { self.error = ErrorText.message(for: error) }
+        }
+    }
+
+    private func finish(_ verified: Auth.VerifiedCode, name: String?) async throws {
+        let session = try await Auth.finishPasskey(verified, accountName: name)
+        dismiss()
+        await app.signedIn(session)
+    }
+
+    private func resend() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            try await Auth.sendCode(email: email.trimmed)
+            code = ""
+            app.show("New code sent")
+        } catch {
+            self.error = ErrorText.message(for: error)
         }
     }
 }

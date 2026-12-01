@@ -216,7 +216,19 @@ enum Auth {
         try await api.send("POST", "/api/auth/email/start", json: ["email": .string(email)])
     }
 
-    private struct RegisterOptions: Decodable {
+    /// What a checked email code gives back: the passkey to create, and for whom.
+    struct VerifiedCode: Decodable {
+        /// "new", "claim" (a friend added this email first) or "recovery".
+        let mode: String
+        /// A claimed placeholder's current name, to prefill the name step.
+        let suggestedName: String?
+        fileprivate let challengeId: String
+        fileprivate let options: RegisterOptions.Options
+
+        var needsName: Bool { mode != "recovery" }
+    }
+
+    fileprivate struct RegisterOptions: Decodable {
         struct Options: Decodable {
             struct RP: Decodable { let id: String? }
             struct Entity: Decodable {
@@ -233,11 +245,14 @@ enum Auth {
         let options: Options
     }
 
-    /// Step 2: the code confirms the email, then the phone makes a passkey.
-    static func createPasskey(email: String, code: String, name: String?) async throws -> SessionResponse {
-        var body: [String: JSONValue] = ["email": .string(email), "code": .string(code)]
-        if let name, !name.isEmpty { body["name"] = .string(name) }
-        let start = try await api.send("POST", "/api/auth/email/verify", json: .object(body), as: RegisterOptions.self)
+    /// Step 2: check the code. It is used up here, and nobody is signed in yet.
+    /// The passkey must follow within 5 minutes (the server's challenge lifetime).
+    static func verifyCode(email: String, code: String) async throws -> VerifiedCode {
+        try await api.send("POST", "/api/auth/email/verify", json: ["email": .string(email), "code": .string(code)], as: VerifiedCode.self)
+    }
+
+    /// Step 3: the phone makes a passkey and signs in. `accountName` is for new accounts and claims.
+    static func finishPasskey(_ start: VerifiedCode, accountName: String? = nil) async throws -> SessionResponse {
         guard let challenge = Base64URL.decode(start.options.challenge), let userID = Base64URL.decode(start.options.user.id) else {
             throw APIError(status: 400, code: "passkey_invalid")
         }
@@ -261,11 +276,9 @@ enum Auth {
                 "transports": ["internal", "hybrid"],
             ],
         ]
-        return try await api.send(
-            "POST", "/api/auth/passkey/register/verify",
-            json: ["challengeId": .string(start.challengeId), "response": response, "session": "bearer"],
-            as: SessionResponse.self
-        )
+        var body: [String: JSONValue] = ["challengeId": .string(start.challengeId), "response": response, "session": "bearer"]
+        if let accountName, !accountName.isEmpty { body["accountName"] = .string(accountName) }
+        return try await api.send("POST", "/api/auth/passkey/register/verify", json: .object(body), as: SessionResponse.self)
     }
 
     // MARK: local development
