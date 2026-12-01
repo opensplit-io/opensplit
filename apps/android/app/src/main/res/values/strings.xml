@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenSplit</string>
+    <string name="widget_name">OpenSplit balance</string>
+    <string name="widget_description">What you owe and what you are owed.</string>
+</resources>

@@ -1,3 +1,4 @@
+import { brand } from '@opensplit/brand';
 import { isMoneyError } from '@opensplit/core';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -5,6 +6,7 @@ import type { AppEnv } from './app-env';
 import { auth } from './auth/routes';
 import type { Env } from './env';
 import { runScheduled } from './jobs';
+import { androidCertFingerprints } from './lib/origin';
 import { sessionMiddleware } from './lib/session';
 import { dev } from './routes/dev';
 import { comments, expenses, payments } from './routes/expenses';
@@ -58,6 +60,22 @@ app.get('/.well-known/apple-app-site-association', (c) => {
       details: [{ appIDs: [appId], components: [{ '/': '/invite/*' }, { '/': '/receipts/*' }] }],
     },
   });
+});
+
+/**
+ * Android Digital Asset Links: lets the Android app use this domain's passkeys
+ * (get_login_creds) and open invite and receipt links (handle_all_urls). The
+ * certificate fingerprints come from ANDROID_CERT_SHA256.
+ */
+app.get('/.well-known/assetlinks.json', (c) => {
+  const fingerprints = androidCertFingerprints(c.env);
+  if (fingerprints.length === 0) return c.json([]);
+  return c.json([
+    {
+      relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
+      target: { namespace: 'android_app', package_name: brand.android.applicationId, sha256_cert_fingerprints: fingerprints },
+    },
+  ]);
 });
 
 app.route('/api', api);

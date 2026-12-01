@@ -27,6 +27,14 @@ export interface Env {
   GOOGLE_IOS_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET?: string;
 
+  /**
+   * SHA-256 fingerprints of the Android app's signing certificates, as
+   * "AB:CD:…" (32 bytes), comma-separated: the Play app signing key, and the
+   * upload or debug key for test builds. They go into
+   * /.well-known/assetlinks.json and make passkeys from the app valid. Not secret.
+   */
+  ANDROID_CERT_SHA256?: string;
+
   TURNSTILE_SECRET?: string;
 
   /** Local dev only: follow the request's origin (tunnels, tailnet names). See lib/origin.ts. */

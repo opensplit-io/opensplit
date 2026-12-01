@@ -111,7 +111,7 @@ export async function verifyRegistration(rp: RelyingParty, challenge: ChallengeR
     verification = await verifyRegistrationResponse({
       response: response as RegistrationResponseJSON,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: rp.origin,
+      expectedOrigin: [rp.origin, ...rp.appOrigins],
       expectedRPID: rp.id,
       requireUserVerification: true,
     });
@@ -193,7 +193,7 @@ export async function verifyAuthentication(db: Db, rp: RelyingParty, challenge: 
     verification = await verifyAuthenticationResponse({
       response: json,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: rp.origin,
+      expectedOrigin: [rp.origin, ...rp.appOrigins],
       expectedRPID: rp.id,
       credential: {
         id: passkey.id,

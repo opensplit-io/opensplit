@@ -46,11 +46,31 @@ export function rpId(c: Context<AppEnv>): string {
 export interface RelyingParty {
   id: string;
   origin: string;
+  /** More origins a passkey answer may come from: the Android app. */
+  appOrigins: string[];
   name: string;
 }
 
 export function relyingParty(c: Context<AppEnv>): RelyingParty {
-  return { id: rpId(c), origin: appOrigin(c), name: c.env.RP_NAME };
+  return { id: rpId(c), origin: appOrigin(c), appOrigins: androidCertFingerprints(c.env).map(androidOrigin), name: c.env.RP_NAME };
+}
+
+/** ANDROID_CERT_SHA256 as a list of "AB:CD:…" fingerprints; malformed entries are left out. */
+export function androidCertFingerprints(env: Env): string[] {
+  return (env.ANDROID_CERT_SHA256 ?? '')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter((s) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
+}
+
+/**
+ * The origin an Android app puts in a passkey's clientDataJSON:
+ * "android:apk-key-hash:" + base64url(SHA-256 of its signing certificate).
+ */
+export function androidOrigin(fingerprint: string): string {
+  const bytes = fingerprint.split(':').map((h) => parseInt(h, 16));
+  const base64 = btoa(String.fromCharCode(...bytes));
+  return `android:apk-key-hash:${base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 
 export function isHttpsOrigin(c: Context<AppEnv>): boolean {

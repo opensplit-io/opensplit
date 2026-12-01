@@ -578,9 +578,11 @@ async function nativeSignIn(c: Context<AppEnv>, provider: 'apple' | 'google') {
           audiences: [c.env.APPLE_BUNDLE_ID],
           nonce: await sha256Hex(row.nonce),
         })
-      : await verifyIdToken(body.idToken, {
+      : // iOS (Google Sign-In SDK) signs for the iOS client. Android (Credential
+        // Manager) signs for the "server client id", which is the web client.
+        await verifyIdToken(body.idToken, {
           provider: GOOGLE,
-          audiences: [c.env.GOOGLE_IOS_CLIENT_ID],
+          audiences: [c.env.GOOGLE_IOS_CLIENT_ID, c.env.GOOGLE_CLIENT_ID],
           nonce: row.nonce,
         });
 
