@@ -107,7 +107,7 @@
           "binding": "DB",
           "database_name": "opensplit-production",
           // Set from `wrangler d1 create opensplit-production` (docs/self-hosting.md).
-          "database_id": "00000000-0000-0000-0000-000000000002",
+          "database_id": "008d8122-26e9-496b-a779-a1e74045f62a",
           "migrations_dir": "migrations"
         }
       ],
@@ -131,7 +131,10 @@
         "PRO_MONTHLY_SCANS": "150"
       },
       "secrets": {
-        "required": ["RESEND_API_KEY", "GOOGLE_CLIENT_SECRET", "APPLE_PRIVATE_KEY", "TURNSTILE_SECRET", "AI_KEY_SECRET"]
+        // APPLE_PRIVATE_KEY (token revocation on account deletion) and
+        // TURNSTILE_SECRET (needs the web form to send a token first) are
+        // optional until those features exist.
+        "required": ["RESEND_API_KEY", "GOOGLE_CLIENT_SECRET", "AI_KEY_SECRET"]
       }
     }
   }
