@@ -60,6 +60,34 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(Format.cleanAmount(" 12,50 "), "12.50")
     }
 
+    func testDictationKeepsWhatWasSaidBeforeAPause() {
+        var merger = DictationMerger(base: "Kevin had a beer,")
+        // Partial results revise the utterance in progress.
+        _ = merger.update("Sara", finished: false)
+        _ = merger.update("Sara had oolong", finished: false)
+        XCTAssertEqual(merger.update("Sara had oolong tea", finished: false), "Kevin had a beer, Sara had oolong tea")
+        // A pause ends the utterance; the next one starts from empty.
+        _ = merger.update("Sara had oolong tea.", finished: true)
+        XCTAssertEqual(merger.update("Ray", finished: false), "Kevin had a beer, Sara had oolong tea. Ray")
+        XCTAssertEqual(merger.update("Ray had oil noodles", finished: true), "Kevin had a beer, Sara had oolong tea. Ray had oil noodles")
+    }
+
+    func testDictationKeepsTextWhenTheRecognizerRestartsWithoutSaying() {
+        var merger = DictationMerger(base: "")
+        _ = merger.update("Sara had oolong tea and Ray had the noodles", finished: false)
+        // No end signal, but the transcript starts over: keep the old words.
+        XCTAssertEqual(merger.update("Kevin", finished: false), "Sara had oolong tea and Ray had the noodles Kevin")
+        XCTAssertEqual(merger.update("Kevin had a beer", finished: false), "Sara had oolong tea and Ray had the noodles Kevin had a beer")
+    }
+
+    func testDictationDropsARepeatOfTheLastUtterance() {
+        var merger = DictationMerger(base: "")
+        _ = merger.update("Sara had tea.", finished: true)
+        // Some recognizers send the finished words again before the new ones.
+        XCTAssertEqual(merger.update("Sara had tea.", finished: false), "Sara had tea.")
+        XCTAssertEqual(merger.update("Sara had tea. Ray had noodles", finished: false), "Sara had tea. Ray had noodles")
+    }
+
     func testClientIdsMatchTheAPIPattern() {
         let id = newClientId()
         XCTAssertNotNil(id.range(of: "^[0-9a-z]{16,40}$", options: .regularExpression))

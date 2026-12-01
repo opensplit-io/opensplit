@@ -57,7 +57,20 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const [dialog, setDialog] = useState<'edit' | 'share' | 'save' | null>(null);
   const [words, setWords] = useState('');
   const dictation = useDictation();
+  const wordsField = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  /** Dictated text always goes at the end, and the cursor stays after it. */
+  const showDictated = (text: string) => {
+    setWords(text);
+    requestAnimationFrame(() => {
+      const field = wordsField.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(text.length, text.length);
+      field.scrollTop = field.scrollHeight;
+    });
+  };
   const people = useMemo(() => new Map(r.people.map((p) => [p.id, p])), [r.people]);
   const name = (id: string) => (id === me.id ? t('common.you', 'You') : (people.get(id)?.name.split(' ')[0] ?? '?'));
   const saved = r.status === 'saved';
@@ -368,6 +381,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                   {t('receipt.words', 'Or say who had what')}
                 </label>
                 <Textarea
+                  ref={wordsField}
                   id="assign-words"
                   value={words}
                   onChange={(e) => setWords(e.target.value)}
@@ -385,7 +399,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                       size="sm"
                       variant={dictation.listening ? 'danger' : 'secondary'}
                       icon={dictation.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
-                      onClick={() => (dictation.listening ? dictation.stop() : dictation.start(words, setWords))}
+                      onClick={() => (dictation.listening ? dictation.stop() : dictation.start(words, showDictated))}
                     >
                       {dictation.listening ? t('receipt.dictateStop', 'Stop') : t('receipt.dictate', 'Dictate')}
                     </Button>

@@ -24,6 +24,8 @@ struct ReceiptView: View {
     /// The photo just chosen or scanned, shown as a thumbnail (the server copy needs auth to load).
     @State private var preview: UIImage?
     @State private var dictation = Dictation()
+    @State private var wordsSelection: TextSelection?
+    @FocusState private var wordsFocused: Bool
 
     /// A nod to the Japan trip. Names must match the people on the receipt.
     static let wordsPlaceholder = "e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
@@ -231,8 +233,11 @@ struct ReceiptView: View {
                 }
                 if aiOn {
                     Section {
-                        TextField(Self.wordsPlaceholder, text: $words, axis: .vertical)
+                        // While dictating, the field has focus and the cursor stays at the
+                        // end, so you can see where the next words go.
+                        TextField(Self.wordsPlaceholder, text: $words, selection: $wordsSelection, axis: .vertical)
                             .lineLimit(3...6)
+                            .focused($wordsFocused)
                             .accessibilityIdentifier("assignWords")
                         HStack {
                             // Two buttons in one row: borderless, so each takes its own taps.
@@ -367,7 +372,14 @@ struct ReceiptView: View {
         if dictation.isListening {
             dictation.stop()
         } else {
-            Task { await dictation.start(prefix: words) { words = $0 } }
+            wordsFocused = true
+            Task {
+                await dictation.start(prefix: words) { text in
+                    // Always add at the end: the merger never removes what was said.
+                    words = text
+                    wordsSelection = TextSelection(insertionPoint: words.endIndex)
+                }
+            }
         }
     }
 

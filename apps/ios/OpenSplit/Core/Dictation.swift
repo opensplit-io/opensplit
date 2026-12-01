@@ -2,9 +2,74 @@ import AVFoundation
 import Observation
 import Speech
 
-/// Live dictation into a text field: the words appear while you speak. It runs
-/// on the device when the phone supports that. The first time, iOS asks for the
-/// microphone and for speech recognition.
+/// Joins what the speech recognizer reports into one text that only grows at
+/// the end. After a pause, iOS often ends the utterance and starts the next
+/// one from empty; replacing the field with each new result would then delete
+/// everything said before the pause. Each finished utterance is kept instead.
+struct DictationMerger {
+    private let base: String
+    private var done: [String] = []
+    private var current = ""
+    /// The last finished utterance. Some recognizers repeat it at the start of
+    /// the next results; that repeat is dropped.
+    private var echo: String?
+
+    init(base: String) {
+        self.base = base.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The field's text: what was there before, then everything said.
+    var text: String {
+        ([base] + done + [current]).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// A new transcript of the utterance in progress. `finished` is true when
+    /// the recognizer says the utterance ended (a pause, or the final result).
+    mutating func update(_ transcript: String, finished: Bool) -> String {
+        var spoken = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let echo, current.isEmpty {
+            if spoken.lowercased() == echo.lowercased() {
+                spoken = "" // the same utterance again
+            } else if spoken.lowercased().hasPrefix(echo.lowercased() + " ") {
+                spoken = String(spoken.dropFirst(echo.count)).trimmingCharacters(in: .whitespaces)
+            } else if !spoken.isEmpty {
+                self.echo = nil
+            }
+        } else if let echo, spoken.lowercased().hasPrefix(echo.lowercased() + " ") {
+            spoken = String(spoken.dropFirst(echo.count)).trimmingCharacters(in: .whitespaces)
+        }
+
+        if !spoken.isEmpty {
+            if !current.isEmpty, Self.isRestart(spoken, after: current) {
+                done.append(current)
+            }
+            current = spoken
+        }
+        if finished, !current.isEmpty {
+            done.append(current)
+            echo = current
+            current = ""
+        }
+        return text
+    }
+
+    /// True when `new` is the start of a new utterance rather than a revision
+    /// of `old`. A revision keeps the first word and rarely gets much shorter.
+    static func isRestart(_ new: String, after old: String) -> Bool {
+        if new.count * 2 < old.count { return true }
+        return new.count < old.count && firstWord(new) != firstWord(old)
+    }
+
+    private static func firstWord(_ text: String) -> String {
+        guard let word = text.split(whereSeparator: \.isWhitespace).first else { return "" }
+        return word.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+}
+
+/// Live dictation into a text field: the words appear while you speak, always
+/// added after what the field already holds. It runs on the device when the
+/// phone supports that. The first time, iOS asks for the microphone and for
+/// speech recognition.
 @MainActor
 @Observable
 final class Dictation {
@@ -14,6 +79,7 @@ final class Dictation {
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
+    @ObservationIgnored private var merger = DictationMerger(base: "")
 
     /// Start listening. `prefix` is what the field already holds; spoken words are added after it.
     func start(prefix: String, onText: @escaping @MainActor (String) -> Void) async {
@@ -46,13 +112,17 @@ final class Dictation {
             self.request = request
             isListening = true
 
-            let lead = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
+            merger = DictationMerger(base: prefix)
             task = recognizer.recognitionTask(with: request) { [weak self] result, failure in
-                let spoken = result?.bestTranscription.formattedString
+                let spoken = result?.bestTranscription.formattedString ?? ""
+                let hasResult = result != nil
+                // Metadata comes with the last result of an utterance (a pause).
+                let utteranceEnded = result.map { $0.isFinal || $0.speechRecognitionMetadata != nil } ?? false
                 let done = (result?.isFinal ?? false) || failure != nil
                 Task { @MainActor in
-                    if let spoken, !spoken.isEmpty { onText(lead.isEmpty ? spoken : "\(lead) \(spoken)") }
-                    if done { self?.stop() }
+                    guard let self else { return }
+                    if hasResult { onText(self.merger.update(spoken, finished: utteranceEnded)) }
+                    if done { self.stop() }
                 }
             }
         } catch {
