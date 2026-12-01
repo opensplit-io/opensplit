@@ -25,14 +25,18 @@ struct GroupDetailView: View {
                         }
                     }
                 }
-                Picker("Show", selection: $tab) {
-                    Text("Expenses").tag("expenses")
-                    Text("Balances").tag("balances")
-                    Text("Settings").tag("settings")
+                // Its own section: rows below it get a card with all four corners rounded.
+                Section {
+                    Picker("Show", selection: $tab) {
+                        Text("Expenses").tag("expenses")
+                        Text("Balances").tag("balances")
+                        Text("Settings").tag("settings")
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                .listSectionSpacing(.compact)
 
                 switch tab {
                 case "balances": balances(group)
@@ -100,10 +104,23 @@ struct GroupDetailView: View {
     @ViewBuilder
     private func expenseList(_ group: SplitGroup) -> some View {
         if expenses.isEmpty {
-            Text("No expenses yet. Add the first one with +.").foregroundStyle(.secondary)
-        }
-        ForEach(expenses) { expense in
-            NavigationLink(value: Route.expense(expense.id)) { ExpenseRow(expense: expense, group: group) }
+            // Plain text under the tabs, not a card.
+            Section {
+                Text("No expenses yet. Add the first one with +.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            .listSectionSpacing(.compact)
+        } else {
+            Section {
+                ForEach(expenses) { expense in
+                    NavigationLink(value: Route.expense(expense.id)) { ExpenseRow(expense: expense, group: group) }
+                }
+            }
         }
     }
 
