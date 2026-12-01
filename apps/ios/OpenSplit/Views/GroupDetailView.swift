@@ -68,13 +68,19 @@ struct GroupDetailView: View {
             Spacer()
             BalanceLabel(amounts: mine, owedLabel: "you are owed", oweLabel: "you owe")
         }
-        HStack {
-            Button { app.sheet = .settleUp(SettleDraft(groupId: group.id)) } label: { Label("Settle up", systemImage: "arrow.left.arrow.right") }
-                .buttonStyle(.banana)
-            Button { Task { await startReceipt() } } label: { Label("Split a receipt", systemImage: "receipt") }
-                .buttonStyle(.bordered)
-                .disabled(startingReceipt)
+        // Same height and width: each button takes half the row.
+        HStack(spacing: 10) {
+            Button { app.sheet = .settleUp(SettleDraft(groupId: group.id)) } label: {
+                Label("Settle up", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.banana)
+            Button { Task { await startReceipt() } } label: {
+                Label("Split a receipt", systemImage: "receipt").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bananaSecondary)
+            .disabled(startingReceipt)
         }
+        .lineLimit(1)
         .controlSize(.small)
     }
 

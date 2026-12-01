@@ -30,6 +30,24 @@ final class ReceiptFlowUITests: XCTestCase {
         }
     }
 
+    /// "Settle up" and "Split a receipt" sit side by side at the same size.
+    func testGroupHeaderButtonsMatch() throws {
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) { demo.tap() }
+        let groupsTab = app.tabBars.buttons["Groups"]
+        XCTAssertTrue(groupsTab.waitForExistence(timeout: 15))
+        groupsTab.tap()
+        let group = app.staticTexts["Japan trip"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        group.tap()
+        let settle = app.buttons["Settle up"]
+        let split = app.buttons["Split a receipt"]
+        XCTAssertTrue(settle.waitForExistence(timeout: 10) && split.exists)
+        shot("group-header")
+        XCTAssertEqual(settle.frame.height, split.frame.height, accuracy: 1, "same height")
+        XCTAssertEqual(settle.frame.width, split.frame.width, accuracy: 2, "same width")
+    }
+
     func testChoosePhotoReadAndAssign() throws {
         // Sign in (demo) unless already signed in.
         let demo = app.buttons["Demo sign-in"]

@@ -22,14 +22,19 @@ struct FriendDetailView: View {
                         Spacer()
                         BalanceLabel(amounts: detail.balance)
                     }
-                    HStack {
-                        Button { app.sheet = .settleUp(draft(detail)) } label: { Label("Settle up", systemImage: "arrow.left.arrow.right") }
-                            .buttonStyle(.banana)
+                    HStack(spacing: 10) {
+                        Button { app.sheet = .settleUp(draft(detail)) } label: {
+                            Label("Settle up", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.banana)
                         if detail.balance.contains(where: { $0.amount > 0 }) {
-                            Button { Task { await remind() } } label: { Label("Remind", systemImage: "bell") }
-                                .buttonStyle(.bordered)
+                            Button { Task { await remind() } } label: {
+                                Label("Remind", systemImage: "bell").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bananaSecondary)
                         }
                     }
+                    .lineLimit(1)
                     .controlSize(.small)
                 }
                 Section("Expenses") {
