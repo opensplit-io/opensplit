@@ -215,29 +215,29 @@ data class Receipt(
 
 @Serializable
 data class AiStatus(
-    val pro: Boolean = false,
-    val quota: Int = 0,
-    val used: Int = 0,
+    /** Receipts left: one credit reads one receipt (reading it again is free). */
+    val credits: Int = 0,
     val availability: Availability = Availability(),
-    /** In a group, for a Pro member: whether they share receipt reading with it. */
+    /** In a group: whether I let the other members use my credits here (off unless turned on). */
     val sharing: Boolean? = null,
 ) {
     @Serializable data class Availability(val available: Boolean = false, val reason: String? = null, val via: String? = null)
 }
 
-/** GET /api/billing: Pro status, and the id store purchases are tied to. */
+/** The one thing OpenSplit sells: a one-time pack of receipt credits. */
+@Serializable data class CreditPack(val credits: Int = 100, val price: String = "$20")
+
+/** GET /api/billing: the credit balance, top-ups, and the id store purchases are tied to. */
 @Serializable
 data class Billing(
-    val pro: Boolean = false,
-    val subscriptions: List<Subscription> = emptyList(),
+    val credits: Int = 0,
+    val pack: CreditPack = CreditPack(),
+    val history: List<Entry> = emptyList(),
     val appAccountToken: String = "",
     val play: Play = Play(),
 ) {
-    @Serializable data class Subscription(val source: String = "", val status: String = "", val expiresAt: Long? = null)
+    @Serializable data class Entry(val delta: Int = 0, val reason: String = "", val source: String? = null, val createdAt: Long = 0)
     @Serializable data class Play(val available: Boolean = false)
-
-    /** The subscription that gives Pro now, if any. */
-    val current: Subscription? get() = subscriptions.firstOrNull { it.status == "active" || it.status == "grace" }
 }
 
 @Serializable data class SavedExpense(val expenseId: String = "")

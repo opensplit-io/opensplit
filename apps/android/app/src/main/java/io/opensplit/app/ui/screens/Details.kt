@@ -297,10 +297,13 @@ private fun GroupSettings(app: AppState, g: SplitGroup, reload: () -> Unit) {
     var person by remember { mutableStateOf("") }
     var inviteUrl by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf<Boolean?>(null) }
+    var myCredits by remember { mutableStateOf(0) }
     var confirmLeave by remember { mutableStateOf(false) }
 
     LaunchedEffect(g.id) {
-        sharing = runCatching { Api.get<AiStatus>("/api/ai/status?groupId=${g.id}").sharing }.getOrNull()
+        val status = runCatching { Api.get<AiStatus>("/api/ai/status?groupId=${g.id}") }.getOrNull()
+        sharing = status?.sharing
+        myCredits = status?.credits ?: 0
     }
 
     fun patch(fields: JsonObject) {
@@ -327,9 +330,10 @@ private fun GroupSettings(app: AppState, g: SplitGroup, reload: () -> Unit) {
             Hairline()
             ToggleRow("Simplify debts", g.simplifyDebts, { on -> patch(buildJsonObject { put("simplifyDebts", on) }) }, "Fewer payments; nobody's balance changes.")
         }
-        sharing?.let { on ->
-            Panel(footer = "You have Pro. People in this group can scan receipts too; their scans count toward your monthly scans.") {
-                ToggleRow("Share receipt reading", on, { next ->
+        // Shown to anyone with credits, and to anyone already sharing (so they can turn it off).
+        sharing?.takeIf { it || myCredits > 0 }?.let { on ->
+            Panel(footer = "When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have $myCredits.") {
+                ToggleRow("Share my receipt credits", on, { next ->
                     sharing = next
                     scope.launch {
                         runCatching { Api.sendUnit("PUT", "/api/ai/sponsor/${g.id}", buildJsonObject { put("enabled", next) }) }

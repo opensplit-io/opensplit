@@ -25,12 +25,17 @@ import kotlinx.serialization.json.put
 import kotlin.coroutines.resume
 
 /**
- * Pro on Android: Google Play Billing. The purchase is tied to the account by
- * the obfuscated account id (our per-user UUID from GET /api/billing). The
- * server checks every purchase with the Play Developer API, acknowledges it,
- * and stores the entitlement; the app only shows what the server says.
+ * Receipt credits on Android: Google Play Billing. Everything in OpenSplit is
+ * free; AI reading receipt photos is the one thing that costs real money, so it
+ * runs on credits. The pack is a one-time consumable (100 receipts, $20).
+ *
+ * The purchase is tied to the account by the obfuscated account id (our
+ * per-user UUID from GET /api/billing). The server checks every purchase with
+ * the Play Developer API, adds the credits once, and consumes the purchase so it
+ * can be bought again. A purchase the server never saw stays unconsumed, so the
+ * app sends it again at the next start.
  */
-class ProStore(private val context: Context, private val app: AppState) : PurchasesUpdatedListener {
+class CreditStore(private val context: Context, private val app: AppState) : PurchasesUpdatedListener {
     var billing by mutableStateOf<Billing?>(null)
         private set
     var product by mutableStateOf<ProductDetails?>(null)
@@ -39,7 +44,8 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
         private set
     var message by mutableStateOf<String?>(null)
 
-    val isPro: Boolean get() = billing?.pro == true
+    val credits: Int get() = billing?.credits ?: 0
+    val packCredits: Int get() = billing?.pack?.credits ?: 100
 
     private var client: BillingClient? = null
 
@@ -47,8 +53,8 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
         app.scope.launch {
             load()
             loadProduct()
-            // Purchases made while the app was closed, or not yet sent to the server.
-            sync(showDone = false)
+            // Packs paid for but not yet counted (for example, bought while offline).
+            sync()
         }
     }
 
@@ -91,8 +97,8 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
             .setProductList(
                 listOf(
                     QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(BuildConfig.PLAY_PRO_PRODUCT)
-                        .setProductType(BillingClient.ProductType.SUBS)
+                        .setProductId(BuildConfig.PLAY_PACK_PRODUCT)
+                        .setProductType(BillingClient.ProductType.INAPP)
                         .build(),
                 ),
             )
@@ -100,10 +106,10 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
         product = billingClient.queryProductDetails(params).productDetailsList?.firstOrNull()
     }
 
-    /** "$4.99 a month", from Play when it knows the price. */
+    /** Play's own local price when it is known (for example "$20.00"), else the server's label. */
     val priceText: String
-        get() = product?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
-            ?.let { "$it a month" } ?: "$5 a month"
+        get() = product?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+            ?: billing?.pack?.price ?: "$20"
 
     fun buy(activity: Activity) {
         app.scope.launch {
@@ -115,20 +121,15 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
                 val billingClient = connected()
                 if (product == null) loadProduct()
                 val details = product
-                val offer = details?.subscriptionOfferDetails?.firstOrNull()
-                if (billingClient == null || details == null || offer == null || token.isNullOrEmpty()) {
-                    message = "Pro is not available from Google Play yet. Try again later."
+                val offer = details?.oneTimePurchaseOfferDetailsList?.firstOrNull()
+                if (billingClient == null || details == null || token.isNullOrEmpty()) {
+                    message = "Receipt credits are not available from Google Play yet. Try again later."
                     return@launch
                 }
+                val productParams = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
+                offer?.offerToken?.let { productParams.setOfferToken(it) }
                 val params = BillingFlowParams.newBuilder()
-                    .setProductDetailsParamsList(
-                        listOf(
-                            BillingFlowParams.ProductDetailsParams.newBuilder()
-                                .setProductDetails(details)
-                                .setOfferToken(offer.offerToken)
-                                .build(),
-                        ),
-                    )
+                    .setProductDetailsParamsList(listOf(productParams.build()))
                     .setObfuscatedAccountId(token)
                     .build()
                 billingClient.launchBillingFlow(activity, params)
@@ -138,23 +139,13 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
         }
     }
 
-    /** Restore: send every Pro purchase Play knows about for this Google account to the server again. */
-    fun restore() {
-        app.scope.launch { sync(showDone = true) }
-    }
-
-    private suspend fun sync(showDone: Boolean) {
+    /** Send every pack Play still holds as unconsumed to the server (it counts each one once). */
+    private suspend fun sync() {
         val billingClient = connected() ?: return
-        busy = true
-        try {
-            val result = billingClient.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build())
-            var sent = 0
-            for (purchase in result.purchasesList) if (send(purchase)) sent += 1
-            load()
-            if (showDone) message = if (sent > 0 || isPro) "Your purchases are up to date." else "No Pro purchase found for this Google account."
-        } finally {
-            busy = false
-        }
+        val result = billingClient.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build())
+        var sent = 0
+        for (purchase in result.purchasesList) if (send(purchase)) sent += 1
+        if (sent > 0) load()
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
@@ -162,22 +153,29 @@ class ProStore(private val context: Context, private val app: AppState) : Purcha
             BillingClient.BillingResponseCode.OK -> app.scope.launch {
                 busy = true
                 try {
+                    val before = credits
                     purchases?.forEach { send(it) }
                     load()
-                    if (isPro) app.show("Thank you! You have Pro.")
+                    if (credits > before) app.show("Thank you! $packCredits receipts added. Our Claude bill thanks you too.")
                 } finally {
                     busy = false
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> Unit
+            // An earlier pack was paid for but not counted yet: count it now, then try again.
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> app.scope.launch {
+                sync()
+                message = "Your earlier top-up is now added. You can top up again."
+            }
             else -> message = "The purchase did not go through (${result.debugMessage.ifBlank { "code ${result.responseCode}" }})."
         }
     }
 
-    /** Send one purchase to the server, which checks it with Google and acknowledges it. */
+    /** Send one purchase to the server, which checks it with Google, adds the credits and consumes it. */
     private suspend fun send(purchase: Purchase): Boolean {
+        if (!purchase.products.contains(BuildConfig.PLAY_PACK_PRODUCT)) return false
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
-            if (purchase.purchaseState == Purchase.PurchaseState.PENDING) message = "The payment is pending. Pro starts when Google Play confirms it."
+            if (purchase.purchaseState == Purchase.PurchaseState.PENDING) message = "The payment is pending. Your credits arrive when Google Play confirms it."
             return false
         }
         return try {

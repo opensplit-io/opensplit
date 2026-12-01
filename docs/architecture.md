@@ -73,7 +73,8 @@ claiming them is free. Two calls use AI: reading the photo, and turning
   answer, and a check that the lines add up to the printed total. If they do
   not, one retry with the stronger model; the closer answer wins.
 - `src/ai/access.ts`: who pays. Own key first, then an open self-hosted
-  server, then Pro (monthly quota), then a Pro member of the group.
+  server, then a receipt already paid for, then the scanner's receipt credits,
+  then a group member who shares theirs (off by default). See docs/billing.md.
 
 ## Scheduled jobs
 

@@ -91,7 +91,7 @@ class AppState(val context: Context) {
     private var pendingLink: Uri? = null
 
     val outbox = Outbox(File(context.filesDir, "outbox.json"))
-    val pro = ProStore(context.applicationContext, this)
+    val credits = CreditStore(context.applicationContext, this)
     private var live: LiveUpdates? = null
     private var flushJob: Job? = null
 
@@ -155,7 +155,7 @@ class AppState(val context: Context) {
     private fun afterSignIn() {
         live?.stop()
         live = LiveUpdates(scope) { scope.launch { refresh() } }.also { it.start() }
-        pro.start()
+        credits.start()
         flushJob?.cancel()
         flushJob = scope.launch {
             while (isActive) {
@@ -179,7 +179,7 @@ class AppState(val context: Context) {
     fun signOutLocally() {
         live?.stop()
         live = null
-        pro.stop()
+        credits.stop()
         flushJob?.cancel()
         TokenStore.clear()
         Api.clearCache()

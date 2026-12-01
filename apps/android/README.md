@@ -45,7 +45,7 @@ quick smoke tests.
   `/.well-known/assetlinks.json` and lets the server accept passkeys made in
   the app. Passkeys need a real HTTPS domain, so they do not work against
   the local dev server.
-- **Pro.** Create the `pro_monthly` subscription in Play Console and set the
+- **Receipt credits.** Create the one-time product `receipts_100` in Play Console and set the
   Play secrets described in `docs/billing.md`.
 - **Release signing.** Add a signing config for the upload key; the release
   build already points at `https://opensplit.io`.

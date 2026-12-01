@@ -186,12 +186,13 @@ the account is not on Pro.
 
 - [ ] Unlimited expenses (Splitwise free: 4 a day).
 - [ ] No ads.
-- [ ] Receipt scanning. **OpenSplit Pro ($5/month) or own AI key**, because each
-  scan has a real AI cost. One Pro member unlocks scanning for their groups.
-- [ ] Itemization from a scanned receipt (Pro or own key). Typing an itemized
+- [ ] Receipt scanning. **Receipt credits (3 free, then $20 once for 100) or own
+  AI key**, because each scan has a real AI cost. Credits can be shared with a
+  group (off by default).
+- [ ] Itemization from a scanned receipt (credits or own key). Typing an itemized
   split by hand and claiming items stay free.
 - [ ] OpenSplit extra: everyone claims their own items live on their own phone,
-  shared dishes, paint mode, assign in words (Pro or own key).
+  shared dishes, paint mode, assign in words (free on a receipt already read).
 - [ ] Currency conversion (a group-wide "convert all expenses to one currency"
   action was seen in Recent activity).
 - [ ] Charts and graphs ("View full charts", "View more charts").

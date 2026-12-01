@@ -18,8 +18,8 @@ Not launched yet. The web app and API work end to end locally. See the [build pl
 | M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done (receipt model eval still to run) |
 | M4 | Cloudflare deploy config, CI, self-hosting docs | done, not deployed |
 | M5 | Native iOS app (SwiftUI) | built and unit-tested; to be checked by hand on a phone |
-| M6 | OpenSplit Pro billing (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; no store is set up yet ([docs/billing.md](docs/billing.md)) |
-| M7 | Native Android app (Jetpack Compose) | not started |
+| M6 | Receipt credits (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; no store is set up yet ([docs/billing.md](docs/billing.md)) |
+| M7 | Native Android app (Jetpack Compose) | built and tested in the emulator |
 
 ## Features
 
@@ -37,17 +37,18 @@ Free for everyone:
 - Offline mode and real-time sync between devices
 - Sign in with a passkey, Apple or Google. OpenSplit never stores passwords
 
-### OpenSplit Pro (optional)
+### Receipt credits (the one paid thing)
 
-AI receipt reading costs money for every scan, so it is the one paid option:
+AI receipt reading costs real money for every receipt, so it runs on credits:
 
 - AI reads a receipt photo into items, and assigns items from a sentence
   ("Sam had the burger, Ana and I shared the nachos").
-- **OpenSplit Pro**, $5/month. One Pro member unlocks AI scanning for everyone in their groups.
+- **3 free receipts** for every account, then **$20 once for 100 receipts**.
+  No subscription, no expiry. You can share your credits with a group (off by default).
 - **Or bring your own key:** add an Anthropic or OpenAI key in settings and use it free, with no limit.
 - **Or self-host:** set one server key for every user of your copy.
 
-Pro exists only to pay the App Store, Google Play and domain fees.
+The money pays our Claude bill, so we can keep building OpenSplit in the open.
 
 ## Stack
 
@@ -87,7 +88,7 @@ Local development needs no Cloudflare or Resend account. Wrangler runs D1 and R2
 
 - [Architecture](docs/architecture.md)
 - [Self-hosting](docs/self-hosting.md)
-- [Billing (OpenSplit Pro)](docs/billing.md)
+- [Billing (receipt credits)](docs/billing.md)
 - [Contributing](CONTRIBUTING.md)
 - [Splitwise feature parity](docs/feature-parity.md)
 

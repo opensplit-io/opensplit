@@ -81,7 +81,7 @@ AI reading:
 
 - **Everyone on your server, on your key:** set `AI_API_KEY` and add
   `"AI_OPEN_TO_ALL": "true"` to `vars`. Every scan is then billed to your key.
-- **Pro members only:** set `AI_API_KEY` and leave `AI_OPEN_TO_ALL` out. The
+- **Receipt credits only:** set `AI_API_KEY` and leave `AI_OPEN_TO_ALL` out. The
   hosted opensplit.io works this way.
 - **Nobody on your key:** leave `AI_API_KEY` empty. People can still add their
   own key in Settings.

@@ -320,7 +320,7 @@ fun AccountScreen(app: AppState) {
 
     LaunchedEffect(Unit) {
         ai = runCatching { Api.get<AiStatus>("/api/ai/status") }.getOrNull()
-        app.pro.load()
+        app.credits.load()
     }
 
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -385,7 +385,7 @@ fun AccountScreen(app: AppState) {
         item {
             BananaButton("Save", ::save, Modifier.fillMaxWidth(), enabled = !saving && name.isNotBlank(), busy = saving)
         }
-        item { ProPanel(app, ai) }
+        item { CreditsPanel(app, ai) }
         item {
             Panel {
                 ListRow(onClick = { open("https://opensplit.io") }) { RowTitle("Open opensplit.io", color = Palette.Banana) }
@@ -421,7 +421,7 @@ fun AccountScreen(app: AppState) {
         )
     }
     if (confirmDelete) {
-        val play = app.pro.billing?.current?.source == "play"
+        val left = app.credits.credits
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             containerColor = Palette.CardHigh,
@@ -429,7 +429,7 @@ fun AccountScreen(app: AppState) {
             text = {
                 Text(
                     "This cannot be undone. Settle up first. Your name, email, sign-in methods and settings are removed; shared expenses stay in your friends’ history as “Deleted user”." +
-                        if (play) "\n\nYour Pro subscription is billed by Google Play. Cancel it in the Play Store first, or Google keeps charging you." else "",
+                        if (left > 0) "\n\nYour $left unused receipt credits go with the account. They cannot be moved or refunded later." else "",
                 )
             },
             confirmButton = {
@@ -443,47 +443,31 @@ fun AccountScreen(app: AppState) {
     }
 }
 
-/** Pro: $5 a month for AI receipt reading, bought with Google Play. Everything else is free. */
+/**
+ * Receipt credits: a one-time top-up for AI receipt reading, bought with Google
+ * Play. No subscription. Everything else is free.
+ */
 @Composable
-private fun ProPanel(app: AppState, ai: AiStatus?) {
+private fun CreditsPanel(app: AppState, ai: AiStatus?) {
     val context = LocalContext.current
-    val store = app.pro
+    val store = app.credits
     Panel(
-        title = "OpenSplit Pro",
-        footer = "Everything is free. Pro adds AI receipt reading, and one Pro member turns it on for their groups. It renews monthly until you cancel in Google Play. It pays for the servers and the stores, nothing more.",
+        title = "Receipt credits",
+        footer = "OpenSplit is free. AI reading your receipt photos is the one thing that costs us real money, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building OpenSplit in the open. Typing items is always free.",
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (store.isPro) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = Palette.Banana)
-                    Text(
-                        if (store.billing?.current?.status == "grace") "You have Pro, but the last payment did not go through. Update your payment method in Google Play to keep it."
-                        else "You have Pro.",
-                    )
-                }
-                ai?.let { Text("${it.used} of ${it.quota} receipt scans used this month.", color = Palette.Muted, style = MaterialTheme.typography.bodySmall) }
-                store.billing?.current?.expiresAt?.let {
-                    Text("Paid until ${Format.longDay(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate())}.", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
-                }
-                if (store.billing?.current?.source == "play") {
-                    GhostButton("Manage subscription", {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions?sku=${BuildConfig.PLAY_PRO_PRODUCT}&package=${context.packageName}")))
-                    }, compact = true)
-                }
-            } else {
-                if (ai?.availability?.available == true) {
-                    Text(
-                        if (ai.availability.via == "own") "Receipt reading uses your own AI key." else "Receipt reading is on for you in some groups, from a Pro member.",
-                        color = Palette.Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BananaButton("Get Pro", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
-                    Spacer(Modifier.size(12.dp))
-                    Text(store.priceText, color = Palette.Muted)
-                }
-                TextButton(onClick = { store.restore() }, enabled = !store.busy) { Text("Restore purchases", color = Palette.Banana) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = Palette.Banana)
+                Text("${store.credits}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (store.credits == 1) "receipt left" else "receipts left", color = Palette.Muted)
+            }
+            if (ai?.availability?.via == "own") {
+                Text("Receipt reading uses your own AI key, so no credits are used.", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BananaButton("Top up ${store.packCredits} receipts", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
+                Spacer(Modifier.size(12.dp))
+                Text(store.priceText, color = Palette.Muted)
             }
             store.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Muted) }
         }

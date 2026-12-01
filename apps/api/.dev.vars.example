@@ -29,7 +29,7 @@ RESEND_API_KEY=
 # Cloudflare Turnstile on the email-code form. Empty locally = no check.
 TURNSTILE_SECRET=
 
-# Pro billing (all optional; see docs/billing.md). Use Stripe TEST keys locally.
+# Receipt credit billing (all optional; see docs/billing.md). Use Stripe TEST keys locally.
 # STRIPE_SECRET_KEY=
 # STRIPE_WEBHOOK_SECRET=
 # STRIPE_PRICE_ID=

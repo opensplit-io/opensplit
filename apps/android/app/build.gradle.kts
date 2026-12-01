@@ -22,7 +22,7 @@ android {
         // Google sign-in on Android: the ID token's audience is the web client
         // (Credential Manager), so the server accepts it next to the iOS client.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com\"")
-        buildConfigField("String", "PLAY_PRO_PRODUCT", "\"pro_monthly\"")
+        buildConfigField("String", "PLAY_PACK_PRODUCT", "\"receipts_100\"")
     }
 
     buildTypes {
@@ -81,7 +81,7 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 
-    // Receipt camera (edge detection and flattening), QR codes, Pro, the home screen widget.
+    // Receipt camera (edge detection and flattening), QR codes, receipt credits, the home screen widget.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.zxing:core:3.5.4")
     implementation("com.android.billingclient:billing-ktx:9.1.0")
