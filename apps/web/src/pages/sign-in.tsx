@@ -1,9 +1,10 @@
 import { brand } from '@opensplit/brand';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowLeft, KeyRound, Mail, Sparkles } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useToast } from '../components/toast';
 import { Button, ErrorNote, Field, Input } from '../components/ui';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { codeMessage, messageFor } from '../lib/errors';
 import { useT } from '../lib/i18n';
 import { browserSupportsWebAuthn, finishPasskey, sendCode, signInWithPasskey, verifyCode, wasCancelled, type VerifiedCode } from '../lib/passkey';
@@ -13,8 +14,20 @@ type Step =
   | { kind: 'start' }
   | { kind: 'email'; recovery: boolean }
   | { kind: 'code'; email: string; recovery: boolean }
-  // New accounts only: the code is checked, now ask for a name, then make the passkey.
-  | { kind: 'name'; email: string; verified: VerifiedCode };
+  // The code is checked: (new accounts) ask for a name, then make the passkey, as many tries as needed.
+  | { kind: 'passkey'; email: string; verified: VerifiedCode };
+
+/** Whole seconds left until `until` (a timestamp), ticking once a second; 0 when it has passed. */
+function useCountdown(until: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until <= Date.now()) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [until]);
+  return Math.max(0, Math.ceil((until - now) / 1000));
+}
 
 /** Where to go after sign-in. Only same-site paths, never a full URL. */
 function nextPath(raw: unknown): string {
@@ -30,6 +43,10 @@ export function SignInPage() {
   const [step, setStep] = useState<Step>({ kind: 'start' });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(search.error ? codeMessage(search.error) : null);
+  const toast = useToast();
+  const [resendAt, setResendAt] = useState(0);
+  const resendIn = useCountdown(resendAt);
+  const startCooldown = (seconds: number) => setResendAt(Date.now() + seconds * 1000);
 
   const done = async () => {
     await queryClient.resetQueries();
@@ -121,7 +138,13 @@ export function SignInPage() {
               }}
               onSend={(email) =>
                 run('send', async () => {
-                  await sendCode(email);
+                  try {
+                    startCooldown(await sendCode(email));
+                  } catch (e) {
+                    // A code went to this address less than a minute ago: it is still good, so go and enter it.
+                    if (!(e instanceof ApiError && e.code === 'code_cooldown')) throw e;
+                    startCooldown(e.retryAfter ?? 60);
+                  }
                   setStep({ kind: 'code', email, recovery: step.recovery });
                 })
               }
@@ -138,34 +161,48 @@ export function SignInPage() {
                 setError(null);
                 setStep({ kind: 'email', recovery: step.recovery });
               }}
-              onResend={() => run('send', () => sendCode(step.email))}
+              resendIn={resendIn}
+              resendBusy={busy === 'send'}
+              onResend={() =>
+                run('send', async () => {
+                  try {
+                    startCooldown(await sendCode(step.email));
+                    toast.show(t('signin.codeResent', 'New code sent to {{email}}', { email: step.email }));
+                  } catch (e) {
+                    if (e instanceof ApiError && e.retryAfter) startCooldown(e.retryAfter);
+                    throw e;
+                  }
+                })
+              }
               onSubmit={(code) =>
                 run('code', async () => {
                   const verified = await verifyCode(step.email, code);
-                  // Someone who already has an account just makes a new passkey: no name to ask.
+                  const next: Step = { kind: 'passkey', email: step.email, verified };
+                  setStep(next);
+                  // Someone who already has an account has no name to give: open the passkey sheet now.
+                  // If they close it, the passkey step stays, with a button to try again.
                   if (verified.mode === 'recovery') {
                     await finishPasskey(verified);
                     await done();
-                  } else {
-                    setStep({ kind: 'name', email: step.email, verified });
                   }
                 })
               }
             />
           )}
 
-          {step.kind === 'name' && (
-            <NameStep
+          {step.kind === 'passkey' && (
+            <PasskeyStep
+              askName={step.verified.mode !== 'recovery'}
               initialName={step.verified.suggestedName ?? ''}
-              busy={busy === 'name'}
+              busy={busy === 'passkey-create' || busy === 'code'}
               error={error}
               onBack={() => {
                 // The code is used up: start again from the email step.
                 setError(null);
-                setStep({ kind: 'email', recovery: false });
+                setStep({ kind: 'email', recovery: step.verified.mode === 'recovery' });
               }}
               onSubmit={(name) =>
-                run('name', async () => {
+                run('passkey-create', async () => {
                   await finishPasskey(step.verified, name);
                   await done();
                 })
@@ -257,6 +294,8 @@ function CodeStep({
   busy,
   error,
   onBack,
+  resendIn,
+  resendBusy,
   onResend,
   onSubmit,
 }: {
@@ -265,6 +304,9 @@ function CodeStep({
   busy: boolean;
   error: string | null;
   onBack: () => void;
+  /** Seconds until another code may be sent; 0 means now. */
+  resendIn: number;
+  resendBusy: boolean;
   onResend: () => void;
   onSubmit: (code: string) => void;
 }) {
@@ -299,61 +341,89 @@ function CodeStep({
       </Field>
       <ErrorNote>{error}</ErrorNote>
       <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={code.replace(/\D/g, '').length !== 6}>
-        {/* Recovery goes straight to the passkey; a new account asks for a name first. */}
-        {recovery ? t('signin.makePasskey', 'Create passkey and continue') : t('signin.verifyCode', 'Continue')}
+        {t('signin.verifyCode', 'Continue')}
       </Button>
-      <button type="button" onClick={onResend} className="w-full text-center text-xs text-zinc-500 hover:underline">
-        {t('signin.resend', 'Send a new code')}
-      </button>
+      {resendIn > 0 ? (
+        <p className="text-center text-xs text-zinc-500" aria-live="polite" data-testid="resend-countdown">
+          {t('signin.resendIn', 'You can ask for a new code in {{time}}', { time: formatWait(resendIn) })}
+        </p>
+      ) : (
+        <button type="button" onClick={onResend} disabled={resendBusy} className="w-full text-center text-xs text-zinc-500 hover:underline disabled:opacity-50">
+          {resendBusy ? t('signin.resending', 'Sending…') : t('signin.resend', 'Send a new code')}
+        </button>
+      )}
+      {recovery && <p className="text-center text-xs text-zinc-500">{t('signin.recoveryNext', 'Next, your device saves a new passkey for this account.')}</p>}
     </form>
   );
 }
 
-/** New accounts: the email is confirmed; ask for a name, then create the passkey. */
-function NameStep({
+/** 42 → "0:42", 3600 → "60:00". */
+function formatWait(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
+ * After a correct code: new accounts give their name; everyone then creates the
+ * passkey. The code is already used up, but the passkey can be tried again as
+ * often as needed (for 15 minutes): closing the passkey sheet just leaves this
+ * screen as it is.
+ */
+function PasskeyStep({
+  askName,
   initialName,
   busy,
   error,
   onBack,
   onSubmit,
 }: {
+  askName: boolean;
   initialName: string;
   busy: boolean;
   error: string | null;
   onBack: () => void;
-  onSubmit: (name: string) => void;
+  onSubmit: (name: string | undefined) => void;
 }) {
   const t = useT();
   const [name, setName] = useState(initialName);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim()) onSubmit(name.trim());
+    if (!askName) onSubmit(undefined);
+    else if (name.trim()) onSubmit(name.trim());
   };
   return (
     <form onSubmit={submit} className="space-y-4">
       <BackLink onClick={onBack} />
       <div>
-        <h2 className="text-lg font-semibold">{t('signin.nameTitle', 'What should we call you?')}</h2>
-        <p className="mt-1 text-sm text-zinc-500">{t('signin.nameBody', 'Your email is confirmed. Friends see this name on shared expenses. You can change it later.')}</p>
+        <h2 className="text-lg font-semibold">{askName ? t('signin.nameTitle', "What's your name?") : t('signin.recoverPasskeyTitle', 'Save a new passkey')}</h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          {askName
+            ? t('signin.nameBody', 'Your email is confirmed. Friends see this name on shared expenses. You can change it later.')
+            : t('signin.recoverPasskeyBody', 'Your email is confirmed. Save a passkey on this device to get back into your account.')}
+        </p>
       </div>
-      <Field label={t('signin.name', 'Your name')}>
-        {(id) => (
-          <Input
-            id={id}
-            autoComplete="name"
-            required
-            autoFocus
-            maxLength={80}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t('signin.namePlaceholder', 'Alex Kim')}
-          />
-        )}
-      </Field>
+      {askName && (
+        <Field label={t('signin.name', 'Your name')}>
+          {(id) => (
+            <Input
+              id={id}
+              autoComplete="name"
+              required
+              autoFocus
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('signin.namePlaceholder', 'Alex Kim')}
+            />
+          )}
+        </Field>
+      )}
       <ErrorNote>{error}</ErrorNote>
-      <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={!name.trim()}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={askName && !name.trim()}>
         {t('signin.makePasskey', 'Create passkey and continue')}
       </Button>
+      <p className="text-center text-xs text-zinc-500">
+        {t('signin.passkeyHelp', 'Your device asks where to save the passkey (iCloud Keychain, Google Password Manager or a password app). Closed it by mistake? Just press the button again.')}
+      </p>
     </form>
   );
 }

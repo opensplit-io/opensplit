@@ -12,10 +12,10 @@ enum Brand {
     static let urlScheme = "opensplit"
     static let repository = "https://github.com/opensplit-io/opensplit"
 
-    /// #0E9F6E
-    static let primary = Color(red: 0.0549, green: 0.6235, blue: 0.4314)
-    /// #057A55
-    static let primaryDark = Color(red: 0.0196, green: 0.4784, blue: 0.3333)
+    /// #FFD52E
+    static let primary = Color(red: 1.0000, green: 0.8353, blue: 0.1804)
+    /// #F5B300
+    static let primaryDark = Color(red: 0.9608, green: 0.7020, blue: 0.0000)
     /// #0E9F6E
     static let owed = Color(red: 0.0549, green: 0.6235, blue: 0.4314)
     /// #E3591E
@@ -24,6 +24,6 @@ enum Brand {
     static let settled = Color(red: 0.4196, green: 0.4471, blue: 0.5020)
     /// #FFFFFF
     static let background = Color(red: 1.0000, green: 1.0000, blue: 1.0000)
-    /// #0B0F14
-    static let backgroundDark = Color(red: 0.0431, green: 0.0588, blue: 0.0784)
+    /// #000000
+    static let backgroundDark = Color(red: 0.0000, green: 0.0000, blue: 0.0000)
 }

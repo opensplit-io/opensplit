@@ -176,7 +176,7 @@ export const emailCodes = sqliteTable(
     expiresAt: integer('expires_at').notNull(),
     consumedAt: integer('consumed_at'),
   },
-  (t) => [index('email_codes_email').on(t.email, t.createdAt)],
+  (t) => [index('email_codes_email').on(t.email, t.createdAt), index('email_codes_ip').on(t.ip, t.createdAt)],
 );
 
 // ---------------------------------------------------------------- people

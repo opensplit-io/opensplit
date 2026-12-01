@@ -1,20 +1,35 @@
 import { brand } from '@opensplit/brand';
-import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Activity, BarChart3, CloudUpload, Home, ListOrdered, Plus, Search, Settings, User, Users, WifiOff } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ApiError } from '../lib/api';
-import { codeMessage } from '../lib/errors';
+import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+  Activity,
+  BarChart3,
+  ChevronsUpDown,
+  CloudUpload,
+  Home,
+  ListOrdered,
+  LogOut,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  User,
+  Users,
+  WifiOff,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError } from '../lib/api';
+import { codeMessage, messageFor } from '../lib/errors';
 import { useT } from '../lib/i18n';
 import { useLiveUpdates } from '../lib/live';
 import { useOutbox, useOutboxSync } from '../lib/outbox';
-import { useActivity, useMe } from '../lib/query';
+import { queryClient, refreshAll, useActivity, useMe } from '../lib/query';
 import { AppContext, useApp, type AppActions, type ExpenseDraft, type SettleDraft } from './app-context';
 import { CommandMenu } from './command-menu';
 import { ExpenseDetail } from './expense-detail';
 import { ExpenseDialog } from './expense-dialog';
 import { SettleDialog } from './settle-dialog';
 import { useToast } from './toast';
-import { Avatar, Button, cx, PageLoading } from './ui';
+import { Avatar, Button, cx, Dialog, ErrorNote, Field, Input, PageLoading } from './ui';
 
 export function AppLayout() {
   const me = useMe();
@@ -212,11 +227,142 @@ function Sidebar({ pathname }: { pathname: string }) {
           </Link>
         ))}
       </nav>
-      <div className="mt-auto flex items-center gap-2 px-3 pt-4 text-sm">
-        <Avatar name={me.name} id={me.id} size="sm" />
-        <span className="truncate text-zinc-600 dark:text-zinc-300">{me.name}</span>
-      </div>
+      <ProfileMenu />
     </aside>
+  );
+}
+
+/**
+ * The person at the bottom of the sidebar. Clicking opens a small menu:
+ * change your name, settings, sign out.
+ */
+function ProfileMenu() {
+  const t = useT();
+  const { me } = useApp();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      await api('/api/auth/logout', { json: {} });
+    } catch {
+      // Signed out on this device either way.
+    } finally {
+      queryClient.clear();
+      await navigate({ to: '/signin' });
+    }
+  };
+
+  const item = 'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800';
+  return (
+    <div ref={box} className="relative mt-auto pt-4">
+      {open && (
+        <div role="menu" aria-label={t('profile.menu', 'Your account')} className="absolute inset-x-1 bottom-full mb-2 rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-white/10">
+          <div className="truncate px-3 pt-1.5 pb-2 text-xs text-zinc-500">{me.email ?? me.name}</div>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              setRenaming(true);
+            }}
+          >
+            <Pencil className="size-4" />
+            {t('profile.rename', 'Change your name')}
+          </button>
+          <Link role="menuitem" to="/settings" className={item} onClick={() => setOpen(false)}>
+            <Settings className="size-4" />
+            {t('nav.settings', 'Settings')}
+          </Link>
+          <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+          <button type="button" role="menuitem" className={cx(item, 'text-red-600 dark:text-red-400')} disabled={signingOut} onClick={() => void signOut()}>
+            <LogOut className="size-4" />
+            {signingOut ? t('profile.signingOut', 'Signing out…') : t('settings.signOut', 'Sign out')}
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+      >
+        <Avatar name={me.name} id={me.id} size="sm" />
+        <span className="min-w-0 flex-1 truncate text-zinc-700 dark:text-zinc-200">{me.name}</span>
+        <ChevronsUpDown className="size-4 shrink-0 text-zinc-400" />
+      </button>
+      {renaming && <RenameDialog onClose={() => setRenaming(false)} />}
+    </div>
+  );
+}
+
+function RenameDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const { me } = useApp();
+  const [name, setName] = useState(me.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault();
+    if (!name.trim() || name.trim() === me.name) return onClose();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/me', { method: 'PATCH', json: { name: name.trim() } });
+      await refreshAll();
+      toast.show(t('profile.renamed', 'Name saved'));
+      onClose();
+    } catch (e) {
+      setError(messageFor(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('profile.rename', 'Change your name')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button variant="primary" busy={busy} disabled={!name.trim()} onClick={() => void save()}>
+            {t('common.save', 'Save')}
+          </Button>
+        </>
+      }
+    >
+      <form onSubmit={(e) => void save(e)} className="space-y-3">
+        <Field label={t('signin.name', 'Your name')} hint={t('profile.renameHint', 'Friends see this name on shared expenses.')}>
+          {(id) => <Input id={id} autoFocus autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <ErrorNote>{error}</ErrorNote>
+      </form>
+    </Dialog>
   );
 }
 

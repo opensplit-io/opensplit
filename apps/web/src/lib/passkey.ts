@@ -28,9 +28,10 @@ export async function signInWithPasskey(): Promise<Me> {
   return result.user;
 }
 
-/** Step 1 of a new passkey: email a 6-digit code. */
-export async function sendCode(email: string, turnstileToken?: string): Promise<void> {
-  await api('/api/auth/email/start', { json: { email, ...(turnstileToken ? { turnstileToken } : {}) } });
+/** Step 1 of a new passkey: email a 6-digit code. Returns seconds until another code may be sent. */
+export async function sendCode(email: string, turnstileToken?: string): Promise<number> {
+  const result = await api<{ resendIn?: number }>('/api/auth/email/start', { json: { email, ...(turnstileToken ? { turnstileToken } : {}) } });
+  return result.resendIn ?? 60;
 }
 
 export type CodeMode = 'new' | 'claim' | 'recovery';
@@ -46,7 +47,8 @@ export interface VerifiedCode {
 
 /**
  * Step 2: check the code. It is used up here, and nobody is signed in yet.
- * The passkey must be created within 5 minutes (the server's challenge lifetime).
+ * The passkey can then be tried as often as needed for 15 minutes (a closed
+ * passkey sheet does not use anything up).
  */
 export async function verifyCode(email: string, code: string): Promise<VerifiedCode> {
   const result = await api<VerifiedCode>('/api/auth/email/verify', { json: { email, code } });

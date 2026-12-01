@@ -82,6 +82,9 @@ app.route('/api', api);
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) {
+    // Rate limits say how long to wait, so the apps can count down.
+    const retryAfter = (error.cause as { retryAfter?: unknown } | undefined)?.retryAfter;
+    if (typeof retryAfter === 'number') c.header('Retry-After', String(retryAfter));
     return c.json({ error: error.message || 'error' }, error.status);
   }
   // Money math refused the input (a split that does not add up, a bad amount):

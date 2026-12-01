@@ -23,6 +23,11 @@ function latestCode(email: string): string {
   return code;
 }
 
+/** Make this address's codes look older, to step past the one-a-minute (or one-hour) limit in tests. */
+async function ageCodes(email: string, ms: number): Promise<void> {
+  await db.prepare('UPDATE email_codes SET created_at = created_at - ?, expires_at = expires_at - ? WHERE email = ?').bind(ms, ms, email).run();
+}
+
 async function requestCode(email: string): Promise<string> {
   const response = await call('/api/auth/email/start', { json: { email } });
   expect(response.status).toBe(200);
@@ -112,8 +117,13 @@ describe('passkey sign-up (email code confirms, passkey signs in)', () => {
   it('the email does not say whether the address has an account', async () => {
     const email = uniqueEmail('enum');
     const fresh = await call('/api/auth/email/start', { json: { email } });
-    await signUp(uniqueEmail('enum2'));
-    expect(await json(fresh)).toEqual({ ok: true });
+    const existing = uniqueEmail('enum2');
+    await signUp(existing);
+    await ageCodes(existing, 61_000);
+    const known = await call('/api/auth/email/start', { json: { email: existing } });
+    // The same answer for a new address and for one with an account.
+    expect(await json(fresh)).toEqual({ ok: true, resendIn: 60 });
+    expect(await json(known)).toEqual({ ok: true, resendIn: 60 });
   });
 
   it('a code works once', async () => {
@@ -137,6 +147,7 @@ describe('passkey sign-up (email code confirms, passkey signs in)', () => {
   it('a new code replaces the old one', async () => {
     const email = uniqueEmail('replace');
     const first = await requestCode(email);
+    await ageCodes(email, 61_000);
     const second = await requestCode(email);
     if (first !== second) {
       expect((await call('/api/auth/email/verify', { json: { email, code: first } })).status).toBe(400);
@@ -144,10 +155,89 @@ describe('passkey sign-up (email code confirms, passkey signs in)', () => {
     expect((await call('/api/auth/email/verify', { json: { email, code: second } })).status).toBe(200);
   });
 
+  it('sends one code a minute per address, and says how long to wait', async () => {
+    const email = uniqueEmail('cooldown');
+    const first = await call('/api/auth/email/start', { json: { email } });
+    expect(await json(first)).toEqual({ ok: true, resendIn: 60 });
+    const again = await call('/api/auth/email/start', { json: { email } });
+    expect(again.status).toBe(429);
+    const body = await json<{ error: string }>(again);
+    expect(body.error).toBe('code_cooldown');
+    const wait = Number(again.headers.get('Retry-After'));
+    expect(wait).toBeGreaterThan(50);
+    expect(wait).toBeLessThanOrEqual(60);
+    // A minute later it works.
+    await ageCodes(email, 61_000);
+    expect((await call('/api/auth/email/start', { json: { email } })).status).toBe(200);
+  });
+
   it('limits codes per address per hour', async () => {
     const email = uniqueEmail('limit');
-    for (let i = 0; i < 5; i++) expect((await call('/api/auth/email/start', { json: { email } })).status).toBe(200);
-    expect((await call('/api/auth/email/start', { json: { email } })).status).toBe(429);
+    for (let i = 0; i < 5; i++) {
+      expect((await call('/api/auth/email/start', { json: { email } })).status).toBe(200);
+      await ageCodes(email, 61_000);
+    }
+    const sixth = await call('/api/auth/email/start', { json: { email } });
+    expect(sixth.status).toBe(429);
+    expect((await json<{ error: string }>(sixth)).error).toBe('too_many_codes');
+    // Waits until the oldest of the five is an hour old (here about an hour minus 5 minutes).
+    expect(Number(sixth.headers.get('Retry-After'))).toBeGreaterThan(50 * 60);
+  });
+
+  it('limits codes per IP address across many emails', async () => {
+    const ip = `203.0.113.${(Date.now() % 200) + 1}`;
+    const headers = { 'CF-Connecting-IP': ip };
+    for (let i = 0; i < 20; i++) {
+      expect((await call('/api/auth/email/start', { headers, json: { email: uniqueEmail(`spray${i}`) } })).status).toBe(200);
+    }
+    const blocked = await call('/api/auth/email/start', { headers, json: { email: uniqueEmail('spray-last') } });
+    expect(blocked.status).toBe(429);
+    expect((await json<{ error: string }>(blocked)).error).toBe('too_many_codes');
+    // Another IP address is not affected.
+    expect((await call('/api/auth/email/start', { headers: { 'CF-Connecting-IP': '198.51.100.7' }, json: { email: uniqueEmail('other-ip') } })).status).toBe(200);
+  });
+
+  it('the code email is themed, with the code in its own box and a text twin', async () => {
+    const email = uniqueEmail('themed');
+    const code = await requestCode(email);
+    const message = [...consoleOutbox].reverse().find((m) => m.to === email)!;
+    expect(message.html).toContain('/icon-192.png');
+    expect(message.html).toContain('#FFD52E');
+    expect(message.html).toContain(`>${code}</td>`);
+    expect(message.text).toContain(`Your code: ${code}`);
+  });
+
+  it('a confirmed code allows passkey retries: a failed or cancelled attempt can be tried again', async () => {
+    const email = uniqueEmail('retry');
+    const code = await requestCode(email);
+    const body = await json<{ challengeId: string; options: { challenge: string; user: { id: string } } }>(
+      await call('/api/auth/email/verify', { json: { email, code } }),
+    );
+    const passkey = await SoftPasskey.create(ORIGIN, 'localhost');
+    // A broken answer (like a closed passkey sheet followed by a bad retry) is refused...
+    const bad = await call('/api/auth/passkey/register/verify', {
+      json: { challengeId: body.challengeId, response: await passkey.register(body.options, { origin: 'https://evil.example' }) },
+    });
+    expect(bad.status).toBe(400);
+    // ...but the challenge still works, without a new code.
+    const good = await call('/api/auth/passkey/register/verify', {
+      json: { challengeId: body.challengeId, response: await passkey.register(body.options), session: 'cookie', accountName: 'Rae' },
+    });
+    expect(good.status).toBe(200);
+    expect((await json<{ user: Me }>(good)).user.name).toBe('Rae');
+  });
+
+  it('a registration challenge expires after 15 minutes', async () => {
+    const email = uniqueEmail('stale');
+    const code = await requestCode(email);
+    const body = await json<{ challengeId: string; options: { challenge: string; user: { id: string } } }>(
+      await call('/api/auth/email/verify', { json: { email, code } }),
+    );
+    await db.prepare('UPDATE auth_challenges SET expires_at = ? WHERE id = ?').bind(Date.now() - 1, body.challengeId).run();
+    const passkey = await SoftPasskey.create(ORIGIN, 'localhost');
+    const late = await call('/api/auth/passkey/register/verify', { json: { challengeId: body.challengeId, response: await passkey.register(body.options) } });
+    expect(late.status).toBe(400);
+    expect((await json<{ error: string }>(late)).error).toBe('challenge_invalid');
   });
 
   it('rejects a passkey answer made for another origin', async () => {
@@ -227,6 +317,7 @@ describe('recovery and more passkeys', () => {
   it('an email code lets an existing user add a passkey on a new device', async () => {
     const email = uniqueEmail('recover');
     const { user } = await signUp(email);
+    await ageCodes(email, 61_000);
     const code = await requestCode(email);
     const verify = await json<{ mode: string; challengeId: string; options: { challenge: string; user: { id: string } } }>(
       await call('/api/auth/email/verify', { json: { email, code } }),
@@ -301,6 +392,7 @@ describe('recovery and more passkeys', () => {
     expect((await call('/api/auth/recovery', { token, method: 'PUT', json: { emailRecoveryDisabled: true } })).status).toBe(200);
 
     // Codes are no longer emailed, and a guessed code does not work.
+    await ageCodes(email, 61_000);
     const before = consoleOutbox.filter((m) => m.to === email).length;
     expect((await call('/api/auth/email/start', { json: { email } })).status).toBe(200);
     expect(consoleOutbox.filter((m) => m.to === email).length).toBe(before);

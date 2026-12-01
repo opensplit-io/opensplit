@@ -26,18 +26,27 @@ export async function latestCode(request: APIRequestContext, email: string): Pro
   throw new Error(`no code for ${email}`);
 }
 
-/** A virtual passkey device on this page (Chrome DevTools Protocol). */
-export async function addVirtualAuthenticator(page: Page): Promise<void> {
+/**
+ * A virtual passkey device on this page (Chrome DevTools Protocol). With
+ * `verified: false` it refuses every request, like a person closing the
+ * passkey sheet; call the returned `allow()` to make it work.
+ */
+export async function addVirtualAuthenticator(page: Page, verified = true): Promise<{ allow: () => Promise<void> }> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: {
       protocol: 'ctap2',
       transport: 'internal',
       hasResidentKey: true,
       hasUserVerification: true,
-      isUserVerified: true,
+      isUserVerified: verified,
       automaticPresenceSimulation: true,
     },
   });
+  return {
+    allow: async () => {
+      await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+    },
+  };
 }

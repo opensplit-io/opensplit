@@ -4,6 +4,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Rate limits: seconds until the request may be tried again (Retry-After). */
+    readonly retryAfter: number | null = null,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -52,7 +54,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       body && typeof body === 'object' && 'error' in body && typeof (body as { error: unknown }).error === 'string'
         ? (body as { error: string }).error
         : `http_${response.status}`;
-    throw new ApiError(response.status, code);
+    const retryAfter = Number(response.headers.get('Retry-After'));
+    throw new ApiError(response.status, code, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null);
   }
   return body as T;
 }

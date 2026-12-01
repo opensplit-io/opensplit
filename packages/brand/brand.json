@@ -12,13 +12,13 @@
     "fromAddress": "hello@opensplit.io"
   },
   "colors": {
-    "primary": "#0E9F6E",
-    "primaryDark": "#057A55",
+    "primary": "#FFD52E",
+    "primaryDark": "#F5B300",
     "owed": "#0E9F6E",
     "owe": "#E3591E",
     "settled": "#6B7280",
     "background": "#FFFFFF",
-    "backgroundDark": "#0B0F14"
+    "backgroundDark": "#000000"
   },
   "ios": {
     "bundleId": "io.opensplit.app",

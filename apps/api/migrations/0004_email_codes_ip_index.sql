@@ -1,0 +1,1 @@
+CREATE INDEX `email_codes_ip` ON `email_codes` (`ip`,`created_at`);

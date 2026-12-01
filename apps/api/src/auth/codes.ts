@@ -1,9 +1,10 @@
-import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import * as schema from '../db/schema';
 import type { Env } from '../env';
 import type { Db } from '../lib/db';
 import { emailTransport } from '../lib/email';
+import { renderEmail } from '../lib/email-layout';
 import { newId, sha256 } from '../lib/ids';
 
 /**
@@ -12,10 +13,25 @@ import { newId, sha256 } from '../lib/ids';
  * A code never starts a session by itself.
  */
 export const CODE_TTL = 10 * 60 * 1000;
+/** Wrong guesses allowed per code. With 5 codes an hour, that is 25 guesses at a 1-in-a-million code. */
 export const MAX_ATTEMPTS = 5;
+/** One code per address per minute: the apps show a countdown until the next one. */
+export const CODE_COOLDOWN = 60 * 1000;
 export const MAX_CODES_PER_EMAIL_HOUR = 5;
+/** Caps guesses at one address to 50 a day (10 codes × 5 tries) against a 1-in-a-million code. */
+export const MAX_CODES_PER_EMAIL_DAY = 10;
 export const MAX_CODES_PER_IP_HOUR = 20;
+export const MAX_CODES_PER_IP_DAY = 50;
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/**
+ * A 429 that says how long to wait (seconds), as `retryAfter` in the JSON body
+ * and as a Retry-After header, so the apps can show a countdown.
+ */
+export function waitError(code: 'code_cooldown' | 'too_many_codes', waitMs: number): HTTPException {
+  return new HTTPException(429, { message: code, cause: { retryAfter: Math.max(1, Math.ceil(waitMs / 1000)) } });
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,26 +66,40 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 /**
  * Send a code. Always looks the same to the caller (no account enumeration):
- * the response does not say whether the address has an account.
+ * the response does not say whether the address has an account, and the
+ * limits below apply the same way to every address.
+ *
+ * Limits: one code a minute, 5 an hour and 10 a day per address (so nobody
+ * floods someone's inbox, or guesses their way in: 50 guesses a day at a
+ * 1-in-a-million code), and 20 an hour and 50 a day per IP address (so one
+ * machine cannot spray codes at many addresses). Wrong guesses are limited
+ * per code in useCode().
  */
-export async function issueCode(db: Db, env: Env, email: string, ip: string | null): Promise<void> {
+export async function issueCode(db: Db, env: Env, email: string, ip: string | null): Promise<{ resendIn: number }> {
   const now = Date.now();
-  const since = now - HOUR;
 
-  const perEmail = await db
-    .select({ n: count() })
+  const today = await db
+    .select({ createdAt: schema.emailCodes.createdAt })
     .from(schema.emailCodes)
-    .where(and(eq(schema.emailCodes.email, email), gt(schema.emailCodes.createdAt, since)))
-    .get();
-  if ((perEmail?.n ?? 0) >= MAX_CODES_PER_EMAIL_HOUR) throw new HTTPException(429, { message: 'too_many_codes' });
+    .where(and(eq(schema.emailCodes.email, email), gt(schema.emailCodes.createdAt, now - DAY)))
+    .orderBy(desc(schema.emailCodes.createdAt))
+    .all();
+  const recent = today.filter((r) => r.createdAt > now - HOUR);
+  const newest = today[0]?.createdAt;
+  if (newest !== undefined && newest > now - CODE_COOLDOWN) throw waitError('code_cooldown', newest + CODE_COOLDOWN - now);
+  if (recent.length >= MAX_CODES_PER_EMAIL_HOUR) throw waitError('too_many_codes', recent[MAX_CODES_PER_EMAIL_HOUR - 1]!.createdAt + HOUR - now);
+  if (today.length >= MAX_CODES_PER_EMAIL_DAY) throw waitError('too_many_codes', today[MAX_CODES_PER_EMAIL_DAY - 1]!.createdAt + DAY - now);
 
   if (ip) {
-    const perIp = await db
-      .select({ n: count() })
+    const fromIp = await db
+      .select({ createdAt: schema.emailCodes.createdAt })
       .from(schema.emailCodes)
-      .where(and(eq(schema.emailCodes.ip, ip), gt(schema.emailCodes.createdAt, since)))
-      .get();
-    if ((perIp?.n ?? 0) >= MAX_CODES_PER_IP_HOUR) throw new HTTPException(429, { message: 'too_many_codes' });
+      .where(and(eq(schema.emailCodes.ip, ip), gt(schema.emailCodes.createdAt, now - DAY)))
+      .orderBy(desc(schema.emailCodes.createdAt))
+      .all();
+    const lastHour = fromIp.filter((r) => r.createdAt > now - HOUR);
+    if (lastHour.length >= MAX_CODES_PER_IP_HOUR) throw waitError('too_many_codes', lastHour[MAX_CODES_PER_IP_HOUR - 1]!.createdAt + HOUR - now);
+    if (fromIp.length >= MAX_CODES_PER_IP_DAY) throw waitError('too_many_codes', fromIp[MAX_CODES_PER_IP_DAY - 1]!.createdAt + DAY - now);
   }
 
   const user = await db.select().from(schema.users).where(eq(schema.users.email, email)).get();
@@ -93,22 +123,22 @@ export async function issueCode(db: Db, env: Env, email: string, ip: string | nu
     }),
   ]);
 
+  const resendIn = CODE_COOLDOWN / 1000;
   // Recovery switched off: record the request (rate limit) but send nothing.
-  if (isRecovery && user.emailRecoveryDisabled) return;
+  if (isRecovery && user.emailRecoveryDisabled) return { resendIn };
 
   const name = env.RP_NAME;
   const action = isRecovery ? `add a new passkey to your ${name} account` : `create your ${name} account`;
-  await emailTransport(env).send({
-    to: email,
-    subject: `${code} is your ${name} code`,
-    text: [
-      `Your ${name} code is ${code}.`,
-      '',
-      `Use it to ${action}. It expires in 10 minutes.`,
-      '',
-      `If you did not ask for this code, ignore this email. Nobody can sign in with this code alone.`,
-    ].join('\n'),
+  const body = renderEmail({
+    origin: env.APP_ORIGIN,
+    preheader: `Your ${name} code is ${code}.`,
+    title: isRecovery ? 'Your code to get back in' : 'Confirm your email',
+    lines: [{ text: `Enter this code to ${action}. It works for 10 minutes.` }],
+    code,
+    footer: 'If you did not ask for this code, ignore this email. Nobody can sign in with this code alone.',
   });
+  await emailTransport(env).send({ to: email, subject: `${code} is your ${name} code`, ...body });
+  return { resendIn };
 }
 
 /**

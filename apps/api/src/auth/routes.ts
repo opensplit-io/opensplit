@@ -21,7 +21,9 @@ import { issueCode, normalizeEmail, useCode } from './codes';
 import { resolveIdentity, type VerifiedIdentity } from './identity';
 import { APPLE, GOOGLE, isTrue, verifyIdToken } from './oidc';
 import {
+  consumeChallenge,
   passkeyInsert,
+  peekChallenge,
   startAuthentication,
   startRegistration,
   takeChallenge,
@@ -73,8 +75,9 @@ auth.post('/email/start', async (c) => {
   );
   const ip = clientIp(c);
   await checkTurnstile(c.env, body.turnstileToken, ip);
-  await issueCode(c.var.db, c.env, normalizeEmail(body.email), ip);
-  return c.json({ ok: true });
+  const { resendIn } = await issueCode(c.var.db, c.env, normalizeEmail(body.email), ip);
+  // resendIn: seconds until another code may be sent (the apps show a countdown).
+  return c.json({ ok: true, resendIn });
 });
 
 /** Confirms the code and returns passkey creation options. It does NOT sign anyone in. */
@@ -169,7 +172,10 @@ auth.post('/passkey/register/verify', async (c) => {
     }),
   );
   const db = c.var.db;
-  const challenge = await takeChallenge(db, body.challengeId, 'register');
+  // Read, not used up: a closed passkey sheet or a failed attempt can be tried
+  // again with the same challenge until it expires. Only the challenge's owner
+  // has its id (it came back from a correct email code, or a signed-in request).
+  const challenge = await peekChallenge(db, body.challengeId);
   const accountName = cleanName(body.accountName) ?? challenge.pendingName;
 
   if (challenge.source === 'session') {
@@ -184,6 +190,8 @@ auth.post('/passkey/register/verify', async (c) => {
     .where(eq(schema.passkeys.id, passkey.id))
     .get();
   if (duplicate) throw new HTTPException(409, { message: 'passkey_exists' });
+  // A valid passkey: now the challenge is used up, exactly once.
+  if (!(await consumeChallenge(db, challenge.id))) throw new HTTPException(400, { message: 'challenge_invalid' });
   const label = cleanName(body.name);
   const now = Date.now();
 

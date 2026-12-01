@@ -15,8 +15,11 @@ test('sign up with an email code and a passkey, sign out, sign back in with the 
   await page.getByLabel('Code').fill(await latestCode(page.request, email));
   // The name is asked on its own step, after the code is accepted.
   await expect(page.getByLabel('Your name')).toHaveCount(0);
+  // Right after sending, the resend link is a countdown (one code a minute).
+  await expect(page.getByTestId('resend-countdown')).toContainText(/new code in 0:[0-5]\d/);
+  await expect(page.getByRole('button', { name: 'Send a new code' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "What's your name?" })).toBeVisible();
   await page.getByLabel('Your name').fill('Pat Tester');
   await page.getByRole('button', { name: 'Create passkey and continue' }).click();
 
@@ -28,12 +31,43 @@ test('sign up with an email code and a passkey, sign out, sign back in with the 
   await expect(page.getByText(/on macOS|on Linux|on Windows|Chrome/).first()).toBeVisible();
   await expect(page.locator('input[type=password]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // The profile at the bottom of the sidebar: change the name, then sign out.
+  await page.getByRole('button', { name: 'Pat Tester' }).click();
+  await page.getByRole('menuitem', { name: 'Change your name' }).click();
+  await page.getByRole('dialog').getByLabel('Your name').fill('Pat Renamed');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Pat Renamed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pat Renamed' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/signin/);
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await expect(page.getByText('Pat Tester')).toBeVisible();
+  await expect(page.getByText('Pat Renamed').first()).toBeVisible();
+});
+
+test('a cancelled passkey can be tried again without a new code', async ({ page }) => {
+  // A passkey device that refuses at first, like closing the macOS passkey sheet.
+  const device = await addVirtualAuthenticator(page, false);
+  const email = `${unique('retry').replace(/\s/g, '.').toLowerCase()}@example.com`;
+  await page.goto('/signin');
+  await page.getByRole('button', { name: 'New here? Create a passkey' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await page.getByLabel('Code').fill(await latestCode(page.request, email));
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByLabel('Your name').fill('Robin Retry');
+
+  // The passkey prompt is refused: the step stays, with the name kept, and no error about the code.
+  await page.getByRole('button', { name: 'Create passkey and continue' }).click();
+  await expect(page.getByRole('button', { name: 'Create passkey and continue' })).toBeEnabled();
+  await expect(page.getByRole('heading', { name: "What's your name?" })).toBeVisible();
+  await expect(page.getByLabel('Your name')).toHaveValue('Robin Retry');
+
+  // Try again: the same step works, with no new code.
+  await device.allow();
+  await page.getByRole('button', { name: 'Create passkey and continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 });
 
 test('a wrong code is refused', async ({ page }) => {

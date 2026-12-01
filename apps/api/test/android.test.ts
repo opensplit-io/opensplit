@@ -56,10 +56,10 @@ describe('Android app links and passkeys', () => {
     // Without the certificate configured, the app's origin is refused.
     expect((await call('/api/auth/passkey/register/verify', { json: { challengeId: verify.challengeId, response: answer, session: 'bearer' } })).status).toBe(400);
 
-    const again = await emailVerify();
+    // A failed attempt does not use up the confirmed code: the same challenge works once the certificate is known.
     const registered = await call('/api/auth/passkey/register/verify', {
       env: ANDROID,
-      json: { challengeId: again.challengeId, response: await passkey.register(again.options), session: 'bearer' },
+      json: { challengeId: verify.challengeId, response: await passkey.register(verify.options), session: 'bearer' },
     });
     expect(registered.status).toBe(200);
     expect((await json<{ token: string }>(registered)).token).toBeTruthy();
