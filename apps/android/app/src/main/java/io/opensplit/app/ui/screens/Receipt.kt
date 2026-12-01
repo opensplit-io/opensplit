@@ -110,7 +110,7 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
 /** A nod to the Japan trip. The names must match the people on the receipt. */
-private const val WORDS_PLACEHOLDER = "e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
+private const val WORDS_PLACEHOLDER = "e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
 
 /**
  * Split a receipt. Everyone opens the same receipt on their own phone (link or

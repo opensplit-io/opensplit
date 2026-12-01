@@ -18,7 +18,7 @@ import { queryClient, refreshAll, useAiStatus, useBilling, useReceipt } from '..
 import type { Receipt, ReceiptExtra, User } from '../lib/types';
 
 /** A nod to the Japan trip. The names must match the people on the receipt. */
-const WORDS_PLACEHOLDER = 'e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail';
+const WORDS_PLACEHOLDER = 'e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail';
 
 /**
  * Split a receipt. Everyone in the group can open this page on their own

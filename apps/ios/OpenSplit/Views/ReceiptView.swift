@@ -26,7 +26,7 @@ struct ReceiptView: View {
     @State private var dictation = Dictation()
 
     /// A nod to the Japan trip. Names must match the people on the receipt.
-    static let wordsPlaceholder = "e.g. Sara had the noodles, Ray had oolong tea, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
+    static let wordsPlaceholder = "e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
 
     private var meId: String { app.me?.id ?? "" }
     private var aiOn: Bool { ai?.availability.available ?? false }
