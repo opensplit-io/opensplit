@@ -48,16 +48,26 @@ async function stripe<T>(env: Env, method: 'GET' | 'POST', path: string, params?
   return body;
 }
 
+/**
+ * Start a one-time Checkout for the receipt pack. `returnPath` is the page to
+ * come back to (Settings, or the receipt being sorted). On success Stripe adds
+ * `credits=thanks&session_id=cs_…` so the page can confirm at once, without
+ * waiting for the webhook.
+ */
 export async function createCheckout(
   env: Env,
-  input: { userId: string; email: string | null; customerId: string | null; origin: string },
+  input: { userId: string; email: string | null; customerId: string | null; origin: string; returnPath?: string },
 ): Promise<string> {
+  const back = `${input.origin}${input.returnPath ?? '/settings'}`;
+  const join = back.includes('?') ? '&' : '?';
   const params: Record<string, string> = {
     mode: 'payment',
     'line_items[0][price]': env.STRIPE_PRICE_ID!,
     'line_items[0][quantity]': '1',
-    success_url: `${input.origin}/settings?credits=thanks`,
-    cancel_url: `${input.origin}/settings`,
+    // {CHECKOUT_SESSION_ID} is filled in by Stripe; it must stay unencoded.
+    success_url: `${back}${join}credits=thanks&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: back,
+    'payment_intent_data[description]': '100 OpenSplit receipt credits',
     // Both ways back to the account: the session and the payment itself.
     client_reference_id: input.userId,
     'metadata[user_id]': input.userId,

@@ -9,6 +9,7 @@ import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
 import { Button, Card, Dialog, ErrorNote, Field, Input, PageLoading, Segmented, Select, Toggle } from '../components/ui';
 import { api } from '../lib/api';
+import { startTopUp } from '../lib/billing';
 import { messageFor } from '../lib/errors';
 import { relativeTime } from '../lib/format';
 import { useT } from '../lib/i18n';
@@ -56,28 +57,17 @@ const STORE_NAMES: Record<string, string> = { app_store: 'App Store', play: 'Goo
  */
 function CreditsSection() {
   const t = useT();
-  const toast = useToast();
   const billing = useBilling();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = billing.data;
 
-  // Back from Stripe Checkout: the webhook may take a moment, so check again.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('credits') !== 'thanks') return;
-    window.history.replaceState(null, '', window.location.pathname);
-    toast.show(t('settings.creditsThanks', 'Thank you! Your credits arrive as soon as the payment is confirmed.'));
-    const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['billing'] }).then(() => queryClient.invalidateQueries({ queryKey: ['ai'] })), 2500);
-    return () => window.clearTimeout(timer);
-  }, [t, toast]);
-
+  // Coming back from Stripe Checkout is handled once for every page, in the app layout.
   const checkout = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { url } = await api<{ url: string }>('/api/billing/stripe/checkout', { json: {} });
-      window.location.assign(url);
+      await startTopUp('/settings');
     } catch (e) {
       setError(messageFor(e));
       setBusy(false);

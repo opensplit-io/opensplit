@@ -216,6 +216,35 @@ describe('Stripe (web)', () => {
     expect(await creditsOf(gus)).toBe(WELCOME);
   });
 
+  it('returns to the page the buyer came from, and confirms the payment at once without the webhook', async () => {
+    const [ivy, joe] = [await makeUser('Ivy'), await makeUser('Joe')];
+    const session = { id: 'cs_test_ivy0000001', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_ivy', client_reference_id: ivy.id, customer: 'cus_ivy', livemode: true };
+    const sent: { url: string; body: string }[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      sent.push({ url, body: String(init?.body ?? '') });
+      if (url === 'https://api.stripe.com/v1/checkout/sessions') return Response.json({ url: 'https://checkout.stripe.com/c/pay/cs_test_ivy0000001' });
+      if (url === `https://api.stripe.com/v1/checkout/sessions/${session.id}`) return Response.json(session);
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    await api(ivy, '/api/billing/stripe/checkout', { json: { returnPath: '/receipts/abc' }, env: STRIPE_ENV });
+    const params = new URLSearchParams(sent[0]!.body);
+    expect(params.get('success_url')).toBe('http://localhost:5173/receipts/abc?credits=thanks&session_id={CHECKOUT_SESSION_ID}');
+    expect(params.get('cancel_url')).toBe('http://localhost:5173/receipts/abc');
+    // Another site is never a return address.
+    await api(ivy, '/api/billing/stripe/checkout', { json: { returnPath: '//evil.example/x' }, env: STRIPE_ENV });
+    expect(new URLSearchParams(sent.at(-1)!.body).get('cancel_url')).toBe('http://localhost:5173/');
+
+    // Someone else cannot claim this session.
+    expect((await api(joe, '/api/billing/stripe/confirm', { json: { sessionId: session.id }, env: STRIPE_ENV })).status).toBe(404);
+    expect(await creditsOf(joe)).toBe(WELCOME);
+    // The buyer confirms; the webhook arriving later adds nothing more.
+    const confirmed = await api(ivy, '/api/billing/stripe/confirm', { json: { sessionId: session.id }, env: STRIPE_ENV });
+    expect(confirmed.body).toEqual({ credits: WELCOME + PACK, paid: true });
+    await stripeEvent('checkout.session.completed', { id: session.id });
+    expect(await creditsOf(ivy)).toBe(WELCOME + PACK);
+  });
+
   it('ignores unpaid sessions and people it does not know', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

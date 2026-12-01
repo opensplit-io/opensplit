@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError } from '../lib/api';
+import { useCheckoutReturn } from '../lib/billing';
 import { codeMessage, messageFor } from '../lib/errors';
 import { useT } from '../lib/i18n';
 import { useLiveUpdates } from '../lib/live';
@@ -42,6 +43,7 @@ export function AppLayout() {
   const waiting = useOutbox();
   const toast = useToast();
   const t = useT();
+  useCheckoutReturn();
   useOutboxSync(Boolean(me.data), (rejected) => {
     for (const r of rejected) toast.show(t('outbox.rejected', '“{{name}}” could not be saved: {{why}}', { name: r.item.label, why: codeMessage(r.code) }));
   });

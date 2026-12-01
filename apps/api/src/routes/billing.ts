@@ -14,7 +14,7 @@ import { createCheckout, getCheckoutSession, stripeConfigured, verifyStripeSigna
 import * as schema from '../db/schema';
 import { appOrigin } from '../lib/origin';
 import { currentUserId, requireUser } from '../lib/session';
-import { jsonBody } from '../lib/validate';
+import { jsonBody, safeRedirectPath } from '../lib/validate';
 
 /**
  * Receipt credits. OpenSplit sells one thing, once: a $20 pack of 100
@@ -158,11 +158,34 @@ billing.post('/play/notifications', async (c) => {
 
 billing.post('/stripe/checkout', requireUser, async (c) => {
   if (!stripeConfigured(c.env)) throw new HTTPException(503, { message: 'billing_unavailable' });
+  const body = await jsonBody(c, z.object({ returnPath: z.string().max(500).optional() }));
   const me = currentUserId(c);
   const db = c.var.db;
   const [user, account] = await Promise.all([loadUser(db, me), billingAccount(db, me)]);
-  const url = await createCheckout(c.env, { userId: me, email: user.email, customerId: account.stripeCustomerId, origin: appOrigin(c) });
+  const url = await createCheckout(c.env, {
+    userId: me,
+    email: user.email,
+    customerId: account.stripeCustomerId,
+    origin: appOrigin(c),
+    returnPath: safeRedirectPath(body.returnPath),
+  });
   return c.json({ url });
+});
+
+/**
+ * Back from Checkout: the page sends the session id from its URL. The server
+ * reads the session from Stripe itself, so the credits arrive at once even if
+ * the webhook is late. Counted once, whichever comes first.
+ */
+billing.post('/stripe/confirm', requireUser, async (c) => {
+  if (!stripeConfigured(c.env)) throw new HTTPException(503, { message: 'billing_unavailable' });
+  const body = await jsonBody(c, z.object({ sessionId: z.string().regex(/^cs_(test|live)_[A-Za-z0-9]{10,200}$/) }));
+  const me = currentUserId(c);
+  const session = await getCheckoutSession(c.env, body.sessionId);
+  // Only the buyer's own session; anything else looks like it does not exist.
+  if ((session.client_reference_id ?? session.metadata?.user_id) !== me) throw new HTTPException(404, { message: 'not_found' });
+  await applyCheckout(c, session);
+  return c.json({ credits: await creditBalance(c.var.db, me), paid: session.payment_status === 'paid' });
 });
 
 async function applyCheckout(c: Context<AppEnv>, session: StripeCheckoutSession): Promise<void> {

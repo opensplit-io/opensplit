@@ -1,6 +1,6 @@
 import { CURRENCIES, formatAmount, parseAmount } from '@opensplit/core';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Camera, Copy, MessageCircle, Pencil, Plus, QrCode, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Camera, Copy, CreditCard, MessageCircle, Pencil, Plus, QrCode, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { renderSVG } from 'uqr';
 import { useApp } from '../components/app-context';
@@ -8,11 +8,12 @@ import { PageHeader } from '../components/layout';
 import { useToast } from '../components/toast';
 import { Avatar, Button, Card, cx, Dialog, ErrorNote, Field, Input, PageLoading, Select, Textarea } from '../components/ui';
 import { api, ApiError } from '../lib/api';
+import { startTopUp } from '../lib/billing';
 import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { prepareImage } from '../lib/image';
-import { queryClient, refreshAll, useAiStatus, useReceipt } from '../lib/query';
+import { queryClient, refreshAll, useAiStatus, useBilling, useReceipt } from '../lib/query';
 import type { Receipt, ReceiptExtra, User } from '../lib/types';
 
 /**
@@ -56,6 +57,20 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const name = (id: string) => (id === me.id ? t('common.you', 'You') : (people.get(id)?.name.split(' ')[0] ?? '?'));
   const saved = r.status === 'saved';
   const aiOk = ai.data?.availability.available ?? false;
+  const outOfCredits = !aiOk && ai.data?.availability.reason === 'credits_required';
+  // Web top-ups need Stripe on this server; otherwise the apps sell the pack.
+  const canBuy = useBilling().data?.stripe.available ?? false;
+  /** Buy the pack, then come back to this receipt to sort it. */
+  const topUp = async () => {
+    setBusy('topup');
+    setError(null);
+    try {
+      await startTopUp(`/receipts/${r.id}`);
+    } catch (e) {
+      setError(messageFor(e));
+      setBusy(null);
+    }
+  };
 
   /** Run a call that returns the receipt, and show the new state at once. */
   const run = async (key: string, task: () => Promise<Receipt | null | void>, done?: string) => {
@@ -191,6 +206,13 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                     ? t('receipt.aiCredits', 'Take a photo and the items fill in by themselves. Uses 1 of your {{count}} receipt credits.', { count: ai.data.credits })
                     : t('receipt.aiOn', 'Take a photo and the items fill in by themselves.')}
               </p>
+            ) : outOfCredits ? (
+              <p className="text-zinc-600 dark:text-zinc-300">
+                {t('receipt.aiTopUp', 'AI receipt sorting is out of credits. Top up {{credits}} receipts for {{price}}, once, or type the items (always free).', {
+                  credits: ai.data?.pack.credits ?? 100,
+                  price: ai.data?.pack.price ?? '$20',
+                })}
+              </p>
             ) : (
               <p className="text-zinc-500">{ai.data?.availability.reason ? codeMessage(ai.data.availability.reason) : t('receipt.aiOff', 'Type the items, then everyone taps what they had.')}</p>
             )}
@@ -213,6 +235,11 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
             {r.hasImage && aiOk && (
               <Button variant="primary" icon={<Sparkles className="size-4" />} busy={busy === 'scan'} onClick={scan}>
                 {r.items.length > 0 ? t('receipt.readAgain', 'Read again') : t('receipt.read', 'Read it')}
+              </Button>
+            )}
+            {outOfCredits && canBuy && (
+              <Button variant="primary" icon={<CreditCard className="size-4" />} busy={busy === 'topup'} onClick={() => void topUp()}>
+                {t('receipt.topUp', 'Top up')}
               </Button>
             )}
           </div>
