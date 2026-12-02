@@ -1,18 +1,21 @@
 import { CURRENCIES, formatAmount, paymentLinks } from '@opensplit/core';
 import { ArrowRight, ExternalLink } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { api, newClientId } from '../lib/api';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { api, ApiError, newClientId } from '../lib/api';
 import { enqueue, isOffline } from '../lib/outbox';
-import { messageFor } from '../lib/errors';
+import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { refreshAll, useFriends, useGroup } from '../lib/query';
-import { cleanAmount, minorOf } from '../lib/split-form';
+import { cleanAmount, fieldFor, minorOf } from '../lib/split-form';
 import type { User } from '../lib/types';
 import { useApp, type SettleDraft } from './app-context';
 import { shortName } from './people';
 import { useToast } from './toast';
-import { Avatar, Button, cx, Dialog, ErrorNote, Field, Input, PageLoading, Select } from './ui';
+import { Avatar, Button, cx, Dialog, ErrorNote, Field, FieldError, Input, PageLoading, revealError, Select } from './ui';
+
+/** The parts of the payment form an error can belong to. */
+type PayField = 'people' | 'amount' | 'top';
 
 /** One suggested payment: `from` pays `to`. Amount in minor units. */
 interface Suggestion {
@@ -156,7 +159,12 @@ function RecordPayment({
   const [amount, setAmount] = useState(initial ? formatAmount(initial.amount, initial.currency) : '');
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** True after the first Record that failed: from then on, field errors show live. */
+  const [attempted, setAttempted] = useState(false);
+  const [serverError, setServerError] = useState<{ field: PayField; message: string } | null>(null);
+  const [reveal, setReveal] = useState<{ target: PayField; n: number } | null>(null);
+  const refs = useRef<Partial<Record<PayField, HTMLElement | null>>>({});
+  const amountErrorId = useId();
 
   const payee = people.get(to);
   const minor = minorOf(amount, currency);
@@ -165,9 +173,29 @@ function RecordPayment({
       ? paymentLinks(payee.paymentHandles, minor, currency, t('settle.note', 'OpenSplit settle up'))
       : [];
 
+  const checkForm = (): Partial<Record<PayField, string>> => {
+    const out: Partial<Record<PayField, string>> = {};
+    if (from === to) out.people = t('settle.samePerson', 'Choose two different people.');
+    if (minor === null || minor <= 0) out.amount = codeMessage(amount.trim() ? 'bad_amount' : 'no_amount');
+    return out;
+  };
+  const errors = attempted ? checkForm() : {};
+  if (serverError) errors[serverError.field] ??= serverError.message;
+
+  const showError = (target: PayField) => setReveal((r) => ({ target, n: (r?.n ?? 0) + 1 }));
+  useEffect(() => {
+    if (reveal) revealError(refs.current[reveal.target] ?? null);
+  }, [reveal]);
+
   const save = async () => {
-    setError(null);
-    if (from === to) return setError(t('settle.samePerson', 'Choose two different people.'));
+    setServerError(null);
+    const check = checkForm();
+    const first = (['people', 'amount'] as const).find((f) => check[f]);
+    if (first) {
+      setAttempted(true);
+      showError(first);
+      return;
+    }
     setBusy(true);
     try {
       const body = { groupId, from, to, amount: cleanAmount(amount, currency), currency, date };
@@ -189,7 +217,11 @@ function RecordPayment({
         }),
       );
     } catch (e) {
-      setError(messageFor(e));
+      const code = e instanceof ApiError ? e.code : undefined;
+      const f = fieldFor(code);
+      const field: PayField = code === 'duplicate_user' ? 'people' : f === 'amount' ? 'amount' : 'top';
+      setServerError({ field, message: messageFor(e) });
+      showError(field);
     } finally {
       setBusy(false);
     }
@@ -204,10 +236,14 @@ function RecordPayment({
         void save();
       }}
     >
+      <div ref={(el) => void (refs.current.top = el)} className="empty:hidden">
+        <ErrorNote>{errors.top}</ErrorNote>
+      </div>
+      <div ref={(el) => void (refs.current.people = el)}>
       <div className="flex items-center justify-center gap-4 py-2">
         <div className="flex flex-col items-center gap-1">
           <Avatar name={people.get(from)?.name ?? '?'} id={from} size="lg" />
-          <Select aria-label={t('settle.from', 'Who paid')} value={from} onChange={(e) => setFrom(e.target.value)} className="w-36 py-1.5 text-center">
+          <Select aria-label={t('settle.from', 'Who paid')} value={from} onChange={(e) => setFrom(e.target.value)} invalid={Boolean(errors.people)} className="w-36 py-1.5 text-center">
             {all.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.id === meId ? t('common.you', 'You') : p.name}
@@ -218,7 +254,7 @@ function RecordPayment({
         <ArrowRight className="size-6 text-zinc-400" />
         <div className="flex flex-col items-center gap-1">
           <Avatar name={people.get(to)?.name ?? '?'} id={to} size="lg" />
-          <Select aria-label={t('settle.to', 'Who was paid')} value={to} onChange={(e) => setTo(e.target.value)} className="w-36 py-1.5 text-center">
+          <Select aria-label={t('settle.to', 'Who was paid')} value={to} onChange={(e) => setTo(e.target.value)} invalid={Boolean(errors.people)} className="w-36 py-1.5 text-center">
             {all.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.id === meId ? t('common.you', 'You') : p.name}
@@ -227,15 +263,32 @@ function RecordPayment({
           </Select>
         </div>
       </div>
-      <div className="flex gap-2">
-        <Select aria-label={t('expense.currency', 'Currency')} value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-24">
-          {CURRENCIES.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code}
-            </option>
-          ))}
-        </Select>
-        <Input aria-label={t('expense.amount', 'Amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" className="text-right text-lg font-semibold tabular" autoFocus />
+      <div className="text-center">
+        <FieldError>{errors.people}</FieldError>
+      </div>
+      </div>
+      <div ref={(el) => void (refs.current.amount = el)}>
+        <div className="flex gap-2">
+          <Select aria-label={t('expense.currency', 'Currency')} value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-24">
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code}
+              </option>
+            ))}
+          </Select>
+          <Input
+            aria-label={t('expense.amount', 'Amount')}
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0.00"
+            className="text-right text-lg font-semibold tabular"
+            autoFocus
+            invalid={Boolean(errors.amount)}
+            aria-describedby={errors.amount ? amountErrorId : undefined}
+          />
+        </div>
+        <FieldError id={amountErrorId}>{errors.amount}</FieldError>
       </div>
       <Field label={t('expense.date', 'Date')}>{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
 
@@ -262,12 +315,11 @@ function RecordPayment({
         <p className="text-xs text-zinc-500">{t('settle.noHandles', '{{name}} has not added a payment app yet. Pay them your usual way, then record it here.', { name: payee.name })}</p>
       )}
 
-      <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-between gap-2">
         <Button variant="ghost" onClick={onBack}>
           {t('common.back', 'Back')}
         </Button>
-        <Button type="submit" variant="primary" busy={busy} disabled={!amount.trim() || !to}>
+        <Button type="submit" variant="primary" busy={busy} disabled={!to}>
           {t('settle.record', 'Record payment')}
         </Button>
       </div>

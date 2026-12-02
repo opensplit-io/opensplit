@@ -4,6 +4,8 @@ import {
   applyDefaultSplit,
   buildInput,
   emptyForm,
+  fieldFor,
+  FORM_ERROR_CODES,
   formFromInput,
   fullAmountForm,
   newItem,
@@ -154,5 +156,32 @@ describe('formFromInput', () => {
       const input = buildInput(form);
       expect(buildInput(formFromInput(input))).toEqual(input);
     }
+  });
+});
+
+describe('fieldFor', () => {
+  it.each([
+    ['no_amount', 'amount'],
+    ['bad_amount', 'amount'],
+    ['too_many_decimals', 'amount'],
+    ['no_participants', 'people'],
+    ['no_payer', 'payer'],
+    ['paid_mismatch', 'payer'],
+    ['sum_mismatch', 'split'],
+    ['percent_total', 'split'],
+    ['no_items', 'split'],
+    ['no_description', 'description'],
+  ])('%s -> %s', (code, field) => {
+    expect(fieldFor(code)).toBe(field);
+  });
+
+  it('gives null for errors about the whole form', () => {
+    expect(fieldFor('version_conflict')).toBeNull();
+    expect(fieldFor('offline')).toBeNull();
+    expect(fieldFor(undefined)).toBeNull();
+  });
+
+  it('puts an empty amount on the amount field', () => {
+    expect(fieldFor(preview(base({ amount: '' })).error)).toBe('amount');
   });
 });

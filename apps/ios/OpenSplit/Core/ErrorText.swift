@@ -54,7 +54,47 @@ enum ErrorText {
         "negative_share": "A discount makes someone’s share negative.",
         "unassigned_item": "Every item needs at least one person.",
         "paid_mismatch": "What people paid must add up to the total.",
+        "bad_date": "That date does not exist.",
+        "unsafe_integer": "That amount is too large.",
+        "unbalanced": "The amounts do not balance. Check the split and who paid.",
     ]
+
+    /// The part of the expense form an error belongs to, so it can be shown
+    /// there (the same map as `fieldFor` in apps/web/src/lib/split-form.ts).
+    enum FormField: String {
+        case people, description, amount, payer, split
+    }
+
+    private static let fields: [String: FormField] = [
+        "bad_amount": .amount,
+        "too_many_decimals": .amount,
+        "negative_amount": .amount,
+        "unsafe_integer": .amount,
+        "unknown_currency": .amount,
+        "no_participants": .people,
+        "not_a_member": .people,
+        "not_a_friend": .people,
+        "actor_not_in_expense": .people,
+        "paid_mismatch": .payer,
+        "sum_mismatch": .split,
+        "percent_total": .split,
+        "zero_weights": .split,
+        "adjustment_exceeds_total": .split,
+        "negative_share": .split,
+        "unassigned_item": .split,
+    ]
+
+    /// The error code inside an API or money error, if it has one.
+    static func code(of error: Error) -> String? {
+        if let api = error as? APIError { return api.code }
+        if let money = error as? MoneyErrorLike { return money.codeString }
+        return nil
+    }
+
+    /// Which field an error belongs to, or nil for errors about the whole form.
+    static func field(for error: Error) -> FormField? {
+        code(of: error).flatMap { fields[$0] }
+    }
 
     static func message(code: String, status: Int = 400) -> String {
         messages[code] ?? (status >= 500 ? "Something went wrong on our side. Try again." : "Something went wrong. Try again.")

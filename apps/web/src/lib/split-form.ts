@@ -58,6 +58,40 @@ export class FormError extends Error {
   }
 }
 
+/** The part of the expense form an error belongs to, so it can be shown there. */
+export type FormField = 'description' | 'amount' | 'people' | 'payer' | 'split';
+
+const FIELD_FOR: Record<string, FormField> = {
+  no_description: 'description',
+  no_amount: 'amount',
+  bad_amount: 'amount',
+  too_many_decimals: 'amount',
+  negative_amount: 'amount',
+  unsafe_integer: 'amount',
+  unknown_currency: 'amount',
+  no_participants: 'people',
+  not_a_member: 'people',
+  not_a_friend: 'people',
+  actor_not_in_expense: 'people',
+  no_payer: 'payer',
+  paid_mismatch: 'payer',
+  sum_mismatch: 'split',
+  percent_total: 'split',
+  zero_weights: 'split',
+  adjustment_exceeds_total: 'split',
+  negative_share: 'split',
+  unassigned_item: 'split',
+  no_items: 'split',
+};
+
+/** Which field an error code belongs to, or null for errors about the whole form. */
+export function fieldFor(code: string | null | undefined): FormField | null {
+  return (code && FIELD_FOR[code]) || null;
+}
+
+/** Every code buildInput can throw as a FormError. */
+export const FORM_ERROR_CODES = ['no_participants', 'no_items', 'no_amount', 'no_payer'] as const;
+
 let itemCounter = 0;
 export function newItem(name = '', amount = ''): FormItem {
   itemCounter += 1;

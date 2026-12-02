@@ -5,8 +5,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -38,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Groups
@@ -57,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +77,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -174,22 +183,59 @@ fun GhostButton(
 
 // ---------------------------------------------------------------- cards and rows
 
-/** A rounded card on black, like an inset grouped list section on iOS. */
+/** The red for a field with an error, on black. */
+val ErrorRed = Color(0xFFFF6B6B)
+
+/**
+ * A rounded card on black, like an inset grouped list section on iOS. With
+ * `error`, the card gets a red border and the message shows under it in
+ * place of the footer; each change of `shake` then shakes the card once.
+ */
 @Composable
-fun Panel(modifier: Modifier = Modifier, title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    footer: String? = null,
+    error: String? = null,
+    shake: Int = 0,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val border = if (error != null) BorderStroke(1.5.dp, ErrorRed) else BorderStroke(1.dp, Color.White.copy(alpha = 0.05f))
     Column(modifier.fillMaxWidth()) {
         if (title != null) SectionTitle(title)
         Surface(
             color = Palette.Card,
             shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth().shake(shake, enabled = error != null).border(border, RoundedCornerShape(20.dp)),
         ) {
             Column(content = content)
         }
-        if (footer != null) {
+        if (error != null) {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ErrorOutline, null, tint = ErrorRed, modifier = Modifier.size(16.dp))
+                Text(error, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = ErrorRed, modifier = Modifier.padding(start = 6.dp))
+            }
+        } else if (footer != null) {
             Text(footer, style = MaterialTheme.typography.bodySmall, color = Palette.Muted, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
         }
     }
+}
+
+/**
+ * Shake the element side to side once each time `trigger` changes, when
+ * `enabled`. Skipped when the person has turned animations off.
+ */
+@Composable
+fun Modifier.shake(trigger: Int, enabled: Boolean = true): Modifier {
+    val offset = remember { Animatable(0f) }
+    val context = LocalContext.current
+    LaunchedEffect(trigger) {
+        if (trigger == 0 || !enabled) return@LaunchedEffect
+        val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (scale == 0f) return@LaunchedEffect
+        for (x in listOf(-8f, 8f, -8f, 8f, 0f)) offset.animateTo(x, tween(durationMillis = 50))
+    }
+    return this.graphicsLayer { translationX = offset.value * density }
 }
 
 @Composable

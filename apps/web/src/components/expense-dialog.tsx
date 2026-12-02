@@ -1,6 +1,6 @@
 import { CATEGORIES, CATEGORY_GROUPS, CURRENCIES, getCategory, parseQuickAdd, type ExpenseInput } from '@opensplit/core';
 import { Check, ChevronDown, Plus, Trash2, Users } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, newClientId } from '../lib/api';
 import { enqueue, isOffline } from '../lib/outbox';
 import { codeMessage, messageFor } from '../lib/errors';
@@ -10,11 +10,13 @@ import { refreshAll, useExpense, useGroup, useGroups } from '../lib/query';
 import {
   applyDefaultSplit,
   emptyForm,
+  fieldFor,
   formFromInput,
   fullAmountForm,
   newItem,
   preview,
   switchKind,
+  type FormField,
   type FormItem,
   type SplitForm,
   type SplitKind,
@@ -23,9 +25,12 @@ import type { Expense, User } from '../lib/types';
 import { useApp, type ExpenseDraft } from './app-context';
 import { shortName, useCandidates } from './people';
 import { useToast } from './toast';
-import { Avatar, Button, cx, Dialog, ErrorNote, Field, Input, PageLoading, Segmented, Select, Textarea } from './ui';
+import { Avatar, Button, cx, Dialog, ErrorNote, Field, FieldError, Input, PageLoading, revealError, Segmented, Select, Textarea } from './ui';
 
 type Repeat = Expense['repeat'];
+
+/** The fields in the order they appear on screen, so the first error is the one scrolled to. */
+const FIELD_ORDER: FormField[] = ['people', 'description', 'amount', 'payer', 'split'];
 
 interface Meta {
   description: string;
@@ -88,7 +93,17 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
   );
   const [showMore, setShowMore] = useState(Boolean(existing?.notes || (existing && existing.repeat !== 'once')));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** True after the first Save that failed: from then on, field errors show live. */
+  const [attempted, setAttempted] = useState(false);
+  /** An error the server sent back, kept until the next Save. */
+  const [serverError, setServerError] = useState<{ code?: string; message: string } | null>(null);
+  /** Which part of the form to scroll to and shake; `n` changes on every failed Save. */
+  const [reveal, setReveal] = useState<{ target: FormField | 'top'; n: number } | null>(null);
+  const fieldRefs = useRef<Partial<Record<FormField | 'top', HTMLElement | null>>>({});
+  const refFor = (key: FormField | 'top') => (el: HTMLElement | null) => {
+    fieldRefs.current[key] = el;
+  };
+  const errorIds = { description: useId(), amount: useId() };
   const [pickPeople, setPickPeople] = useState(false);
 
   // A new form starts when the people are known: everyone in the group, or
@@ -131,11 +146,39 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
       category: m.categoryTouched ? m.category : guess(description),
     }));
 
+  /** What is wrong with the form now, by field, plus anything that belongs to no field. */
+  const checkForm = () => {
+    const field: Partial<Record<FormField, string>> = {};
+    let general: string | null = null;
+    if (!meta.description.trim()) field.description = t('expense.needDescription', 'Enter a description.');
+    const code = result?.error;
+    if (code) {
+      let f = fieldFor(code);
+      // An itemized expense has no amount field: its total comes from the items.
+      if (f === 'amount' && form?.kind === 'itemized') f = 'split';
+      if (f) field[f] ??= codeMessage(code);
+      else general = codeMessage(code);
+    }
+    return { field, general };
+  };
+
+  const showError = (target: FormField | 'top') => setReveal((r) => ({ target, n: (r?.n ?? 0) + 1 }));
+
+  // After a failed Save, scroll to the field, focus it and shake it.
+  useEffect(() => {
+    if (reveal) revealError(fieldRefs.current[reveal.target] ?? null);
+  }, [reveal]);
+
   const save = async () => {
     if (!form || !result) return;
-    setError(null);
-    if (!meta.description.trim()) return setError(t('expense.needDescription', 'Enter a description.'));
-    if (!result.input || result.error) return setError(codeMessage(result.error ?? 'bad_request'));
+    setServerError(null);
+    const check = checkForm();
+    const first = FIELD_ORDER.find((f) => check.field[f]);
+    if (first || check.general || !result.input) {
+      setAttempted(true);
+      showError(first ?? 'top');
+      return;
+    }
     setSaving(true);
     try {
       const body = {
@@ -175,12 +218,21 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
       await refreshAll();
       onClose();
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'version_conflict') await refreshAll();
-      setError(messageFor(e));
+      const code = e instanceof ApiError ? e.code : undefined;
+      if (code === 'version_conflict') await refreshAll();
+      setServerError({ code, message: messageFor(e) });
+      showError(fieldFor(code) ?? 'top');
     } finally {
       setSaving(false);
     }
   };
+
+  // Field errors show only after a failed Save, then update as the person types.
+  const live = attempted ? checkForm() : { field: {} as Partial<Record<FormField, string>>, general: null };
+  const errors = { ...live.field };
+  const serverField = fieldFor(serverError?.code);
+  if (serverError && serverField) errors[serverField] ??= serverError.message;
+  const topError = serverError && !serverField ? serverError.message : live.general;
 
   const title = existing ? t('expense.edit', 'Edit expense') : t('expense.add', 'Add expense');
   const footer = (
@@ -206,67 +258,104 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
             void save();
           }}
         >
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-zinc-500">{t('expense.withYouAnd', 'With you and:')}</span>
-            {form.people
-              .filter((p) => p !== me.id)
-              .map((p) => (
-                <span key={p} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 py-0.5 pr-2.5 pl-0.5 dark:bg-zinc-800">
-                  <Avatar name={byId.get(p)?.name ?? '?'} id={p} size="sm" />
-                  {byId.get(p)?.name ?? t('common.someone', 'Someone')}
-                </span>
-              ))}
-            <Button size="sm" variant="ghost" icon={<Users className="size-4" />} onClick={() => setPickPeople(true)}>
-              {t('expense.choosePeople', 'Choose people')}
-            </Button>
+          <div ref={refFor('top')} className="empty:hidden">
+            <ErrorNote>{topError}</ErrorNote>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-            <div className="flex gap-2">
-              <CategoryPicker
-                value={meta.category}
-                onChange={(category) => setMeta((m) => ({ ...m, category, categoryTouched: true }))}
-              />
-              <Input
-                autoFocus
-                aria-label={t('expense.description', 'Description')}
-                placeholder={t('expense.descriptionPlaceholder', 'Enter a description')}
-                value={meta.description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="text-base"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Select
-                aria-label={t('expense.currency', 'Currency')}
-                value={form.currency}
-                onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                className="w-24"
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code}
-                  </option>
+          <div ref={refFor('people')}>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-zinc-500">{t('expense.withYouAnd', 'With you and:')}</span>
+              {form.people
+                .filter((p) => p !== me.id)
+                .map((p) => (
+                  <span key={p} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 py-0.5 pr-2.5 pl-0.5 dark:bg-zinc-800">
+                    <Avatar name={byId.get(p)?.name ?? '?'} id={p} size="sm" />
+                    {byId.get(p)?.name ?? t('common.someone', 'Someone')}
+                  </span>
                 ))}
-              </Select>
-              {form.kind !== 'itemized' && (
-                <Input
-                  aria-label={t('expense.amount', 'Amount')}
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="w-36 text-right text-lg font-semibold tabular"
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Users className="size-4" />}
+                onClick={() => setPickPeople(true)}
+                className={cx(errors.people && 'text-red-600 ring-2 ring-red-500 dark:text-red-400')}
+              >
+                {t('expense.choosePeople', 'Choose people')}
+              </Button>
+            </div>
+            <FieldError>{errors.people}</FieldError>
+          </div>
+
+          <div className="grid items-start gap-3 sm:grid-cols-[1fr_auto]">
+            <div ref={refFor('description')}>
+              <div className="flex gap-2">
+                <CategoryPicker
+                  value={meta.category}
+                  onChange={(category) => setMeta((m) => ({ ...m, category, categoryTouched: true }))}
                 />
-              )}
+                <Input
+                  autoFocus
+                  aria-label={t('expense.description', 'Description')}
+                  placeholder={t('expense.descriptionPlaceholder', 'Enter a description')}
+                  value={meta.description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="text-base"
+                  invalid={Boolean(errors.description)}
+                  aria-describedby={errors.description ? errorIds.description : undefined}
+                />
+              </div>
+              <FieldError id={errorIds.description}>{errors.description}</FieldError>
+            </div>
+            <div ref={refFor('amount')}>
+              <div className="flex gap-2">
+                <Select
+                  aria-label={t('expense.currency', 'Currency')}
+                  value={form.currency}
+                  onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                  className="w-24"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code}
+                    </option>
+                  ))}
+                </Select>
+                {form.kind !== 'itemized' && (
+                  <Input
+                    aria-label={t('expense.amount', 'Amount')}
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={form.amount}
+                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    className="w-36 text-right text-lg font-semibold tabular"
+                    invalid={Boolean(errors.amount)}
+                    aria-describedby={errors.amount ? errorIds.amount : undefined}
+                  />
+                )}
+              </div>
+              <FieldError id={errorIds.amount}>{errors.amount}</FieldError>
             </div>
           </div>
 
-          <PaidBy form={form} setForm={setForm} people={byId} meId={me.id} />
+          <div ref={refFor('payer')}>
+            <PaidBy form={form} setForm={setForm} people={byId} meId={me.id} invalid={Boolean(errors.payer)} />
+            <FieldError>{errors.payer}</FieldError>
+          </div>
 
-          <SplitEditor form={form} setForm={setForm} people={byId} meId={me.id} />
+          <div ref={refFor('split')}>
+            <SplitEditor form={form} setForm={setForm} people={byId} meId={me.id} />
+            <FieldError>{errors.split}</FieldError>
+          </div>
 
-          {result && <PreviewPanel form={form} result={result} people={byId} meId={me.id} />}
+          {result && (
+            <PreviewPanel
+              form={form}
+              result={result}
+              people={byId}
+              meId={me.id}
+              hideError={attempted && Boolean(fieldFor(result.error))}
+            />
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('expense.date', 'Date')}>
@@ -310,7 +399,6 @@ function ExpenseForm({ draft, existing, onClose }: { draft: ExpenseDraft; existi
             </div>
           )}
 
-          <ErrorNote>{error}</ErrorNote>
           <button type="submit" className="hidden" />
         </form>
       )}
@@ -450,17 +538,18 @@ interface EditorProps {
   meId: string;
 }
 
-function PaidBy({ form, setForm, people, meId }: EditorProps) {
+function PaidBy({ form, setForm, people, meId, invalid = false }: EditorProps & { invalid?: boolean }) {
   const t = useT();
   const name = (id: string) => shortName(people.get(id), meId, t('common.you', 'You'));
   const two = form.people.length === 2;
   const other = form.people.find((p) => p !== meId);
   return (
-    <div className="space-y-3 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
+    <div className={cx('space-y-3 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/50', invalid && 'ring-2 ring-red-500 dark:ring-red-400')}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-zinc-500">{t('expense.paidBy', 'Paid by')}</span>
         <Select
           aria-label={t('expense.paidBy', 'Paid by')}
+          invalid={invalid && form.payerMode === 'single'}
           className="w-auto py-1.5"
           value={form.payerMode === 'single' ? form.payer : form.payerMode}
           onChange={(e) => {
@@ -699,7 +788,13 @@ function ItemsEditor({ form, setForm, people, meId }: EditorProps) {
   );
 }
 
-function PreviewPanel({ form, result, people, meId }: Omit<EditorProps, 'setForm'> & { result: ReturnType<typeof preview> }) {
+function PreviewPanel({
+  form,
+  result,
+  people,
+  meId,
+  hideError = false,
+}: Omit<EditorProps, 'setForm'> & { result: ReturnType<typeof preview>; hideError?: boolean }) {
   const t = useT();
   const name = (id: string) => shortName(people.get(id), meId, t('common.you', 'You'));
   const cur = form.currency;
@@ -754,7 +849,9 @@ function PreviewPanel({ form, result, people, meId }: Omit<EditorProps, 'setForm
           </ul>
         </div>
       ) : (
+        // Before Save, a gentle live hint. After a failed Save the field shows the error itself.
         result.error &&
+        !hideError &&
         !(remaining && remaining.value !== 0) &&
         result.error !== 'no_amount' && <p className="text-sm text-owe">{codeMessage(result.error)}</p>
       )}

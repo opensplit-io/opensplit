@@ -56,10 +56,22 @@ struct ExpenseFormView: View {
     /// The split of an expense made on the web or from a receipt: kept as it is.
     @State private var lockedInput: ExpenseInput?
     @State private var saving = false
-    @State private var error: String?
+    /// True after the first Save that failed: from then on, field errors show live.
+    @State private var attempted = false
+    /// An error the server sent back, kept until the next Save.
+    @State private var serverError: (field: ErrorText.FormField?, message: String)?
+    /// Where to scroll after a failed Save (a FormField raw value, or "top").
+    @State private var scrollTarget = "top"
+    /// Goes up by one on each failed Save: runs the scroll, the shake and the haptic.
+    @State private var shakeCount = 0
     @State private var clientId = newClientId()
     @State private var ready = false
-    @FocusState private var focused: Bool
+    @FocusState private var focused: FocusTarget?
+
+    private enum FocusTarget { case description, amount }
+
+    /// The fields in the order they appear on screen, so the first error is the one scrolled to.
+    private static let fieldOrder: [ErrorText.FormField] = [.description, .amount, .people, .payer, .split]
 
     private let codes = MoneyCore.currencies.map(\.code)
 
@@ -124,34 +136,118 @@ struct ExpenseFormView: View {
         Result { try computeExpense(try buildInput()) }
     }
 
+    // MARK: errors
+
+    /// What is wrong with the form now: by field, plus anything that belongs to no field.
+    private func checkForm() -> (fields: [ErrorText.FormField: String], top: String?) {
+        var fields: [ErrorText.FormField: String] = [:]
+        var top: String?
+        if description.trimmed.isEmpty { fields[.description] = "Enter a description." }
+        if group == nil && groupId == nil && friendIds.isEmpty && existing == nil {
+            fields[.people] = "Choose a group, or the friends in this expense."
+        }
+        if case .failure(let failure) = preview {
+            let message = ErrorText.message(for: failure)
+            var field = ErrorText.field(for: failure)
+            // A split made elsewhere has no amount, payer or split rows to point at.
+            if lockedInput != nil, field != .people { field = nil }
+            if let field {
+                if fields[field] == nil { fields[field] = message }
+            } else {
+                top = message
+            }
+        }
+        return (fields, top)
+    }
+
+    /// Field errors show after a failed Save, then update as the person types.
+    private var fieldErrors: [ErrorText.FormField: String] {
+        var out = attempted ? checkForm().fields : [:]
+        if let serverError, let field = serverError.field, out[field] == nil { out[field] = serverError.message }
+        return out
+    }
+
+    private var topError: String? {
+        if let serverError, serverError.field == nil { return serverError.message }
+        return attempted ? checkForm().top : nil
+    }
+
+    /// Scroll to the field with the error, shake it, and buzz.
+    private func fail(at field: ErrorText.FormField?) {
+        attempted = true
+        scrollTarget = field?.rawValue ?? "top"
+        switch field {
+        case .description: focused = .description
+        case .amount: focused = .amount
+        default: focused = nil
+        }
+        shakeCount += 1
+    }
+
     // MARK: view
 
     var body: some View {
+        let errors = fieldErrors
+        return ScrollViewReader { proxy in
+            form(errors)
+                .onChange(of: shakeCount) { _, _ in
+                    withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(scrollTarget, anchor: .center) }
+                }
+        }
+        .sensoryFeedback(.error, trigger: shakeCount)
+        .navigationTitle(existing == nil ? "Add expense" : "Edit expense")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { Task { await save() } }.disabled(saving || !ready)
+            }
+        }
+        .task { await setup() }
+        .onChange(of: groupId) { _, _ in Task { await loadGroup() } }
+    }
+
+    private func form(_ errors: [ErrorText.FormField: String]) -> some View {
         Form {
+            if let topError {
+                Section { Label(topError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    .id("top")
+            }
+
             Section {
                 TextField("Description", text: $description)
-                    .focused($focused)
+                    .focused($focused, equals: .description)
                     .onChange(of: description) { _, text in
                         if !categoryTouched { category = Categories.guess(text) }
                     }
+                    .fieldError(errors[.description] != nil, shake: shakeCount)
+                    .id(ErrorText.FormField.description.rawValue)
                 if lockedInput == nil {
                     HStack {
                         CurrencyMenu(currency: $currency, codes: codes)
                         TextField("0.00", text: $amount)
                             .keyboardType(.decimalPad)
                             .font(.title2.weight(.semibold).monospacedDigit())
+                            .focused($focused, equals: .amount)
                             .accessibilityLabel("Amount")
                     }
+                    .fieldError(errors[.amount] != nil, shake: shakeCount)
+                    .id(ErrorText.FormField.amount.rawValue)
                 } else {
                     LabeledContent("Amount", value: Format.money(abs(existing?.total ?? 0), currency))
                 }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    FieldErrorText(message: errors[.description])
+                    FieldErrorText(message: errors[.amount])
+                }
             }
 
-            withSection
+            withSection(errors[.people])
 
             if lockedInput == nil {
-                paidBySection
-                splitSection
+                paidBySection(errors[.payer])
+                splitSection(errors[.split])
             } else {
                 Section {
                     Text("This split was made on the web or from a receipt. Change the details here; change the split on \(Brand.domain).")
@@ -175,31 +271,19 @@ struct ExpenseFormView: View {
                 }
                 TextField("Notes", text: $notes, axis: .vertical).lineLimit(1...5)
             }
-
-            if let error {
-                Section { Text(error).foregroundStyle(.red) }
-            }
         }
-        .navigationTitle(existing == nil ? "Add expense" : "Edit expense")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }.disabled(saving || !ready)
-            }
-        }
-        .task { await setup() }
-        .onChange(of: groupId) { _, _ in Task { await loadGroup() } }
     }
 
     @ViewBuilder
-    private var withSection: some View {
+    private func withSection(_ error: String?) -> some View {
         if !fixedGroup {
             Section {
                 Picker("Group", selection: $groupId) {
                     Text("No group").tag(String?.none)
                     ForEach(app.groups) { Text($0.name).tag(String?.some($0.id)) }
                 }
+                .fieldError(error != nil, shake: shakeCount)
+                .id(ErrorText.FormField.people.rawValue)
                 if groupId == nil {
                     ForEach(app.friends) { friend in
                         Button {
@@ -217,21 +301,37 @@ struct ExpenseFormView: View {
             } header: {
                 Text("With")
             } footer: {
-                if groupId == nil && friendIds.isEmpty { Text("Choose a group, or the friends in this expense.") }
+                if let error {
+                    FieldErrorText(message: error)
+                } else if groupId == nil && friendIds.isEmpty {
+                    Text("Choose a group, or the friends in this expense.")
+                }
             }
         } else if let group {
-            Section { LabeledContent("Group", value: group.name) }
+            Section {
+                LabeledContent("Group", value: group.name)
+                    .id(ErrorText.FormField.people.rawValue)
+            } footer: {
+                FieldErrorText(message: error)
+            }
         } else if !friendIds.isEmpty {
-            Section { LabeledContent("With", value: friendIds.map(name).joined(separator: ", ")) }
+            Section {
+                LabeledContent("With", value: friendIds.map(name).joined(separator: ", "))
+                    .id(ErrorText.FormField.people.rawValue)
+            } footer: {
+                FieldErrorText(message: error)
+            }
         }
     }
 
-    private var paidBySection: some View {
-        Section("Paid by") {
+    private func paidBySection(_ error: String?) -> some View {
+        Section {
             Picker("Paid by", selection: $payer) {
                 ForEach(people) { Text($0.id == meId ? "You" : $0.name).tag($0.id) }
                 Text("More than one person").tag("multiple")
             }
+            .fieldError(error != nil, shake: shakeCount)
+            .id(ErrorText.FormField.payer.rawValue)
             if payer == "multiple" {
                 ForEach(people) { person in
                     HStack {
@@ -245,16 +345,22 @@ struct ExpenseFormView: View {
                     }
                 }
             }
+        } header: {
+            Text("Paid by")
+        } footer: {
+            FieldErrorText(message: error)
         }
     }
 
-    private var splitSection: some View {
+    private func splitSection(_ error: String?) -> some View {
         Section {
             Picker("Split", selection: $splitKind) {
                 ForEach(SplitKind.allCases) { Text($0.short).tag($0) }
             }
             .pickerStyle(.segmented)
             .accessibilityLabel("Split \(splitKind.label)")
+            .fieldError(error != nil, shake: shakeCount)
+            .id(ErrorText.FormField.split.rawValue)
             ForEach(people) { person in
                 HStack {
                     AvatarView(name: person.name, id: person.id, size: 26)
@@ -286,7 +392,11 @@ struct ExpenseFormView: View {
         } header: {
             Text("Split \(splitKind.label.lowercased())")
         } footer: {
-            Text(splitHint)
+            if let error {
+                FieldErrorText(message: error)
+            } else {
+                Text(splitHint)
+            }
         }
     }
 
@@ -316,7 +426,10 @@ struct ExpenseFormView: View {
                         }
                     }
                 case .failure(let failure):
-                    Text(ErrorText.message(for: failure)).font(.footnote).foregroundStyle(.secondary)
+                    // After a failed Save, the field itself shows this error.
+                    if !(attempted && ErrorText.field(for: failure) != nil) {
+                        Text(ErrorText.message(for: failure)).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -330,7 +443,7 @@ struct ExpenseFormView: View {
         payer = meId
         if let existing { prefill(existing) }
         await loadGroup()
-        if existing == nil { focused = true }
+        if existing == nil { focused = .description }
         ready = true
     }
 
@@ -391,13 +504,14 @@ struct ExpenseFormView: View {
     }
 
     private func save() async {
-        error = nil
-        guard !description.trimmed.isEmpty else {
-            error = "Enter a description."
+        serverError = nil
+        let check = checkForm()
+        if let first = Self.fieldOrder.first(where: { check.fields[$0] != nil }) {
+            fail(at: first)
             return
         }
-        if group == nil && groupId == nil && friendIds.isEmpty && existing == nil {
-            error = "Choose a group, or the friends in this expense."
+        if check.top != nil {
+            fail(at: nil)
             return
         }
         let input: ExpenseInput
@@ -405,7 +519,7 @@ struct ExpenseFormView: View {
             input = try buildInput()
             _ = try computeExpense(input)
         } catch {
-            self.error = ErrorText.message(for: error)
+            fail(at: ErrorText.field(for: error))
             return
         }
         saving = true
@@ -441,7 +555,9 @@ struct ExpenseFormView: View {
             await app.refresh()
         } catch {
             if (error as? APIError)?.code == "version_conflict" { await app.refresh() }
-            self.error = ErrorText.message(for: error)
+            let field = ErrorText.field(for: error)
+            serverError = (field, ErrorText.message(for: error))
+            fail(at: field)
         }
     }
 }

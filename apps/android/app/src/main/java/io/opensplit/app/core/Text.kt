@@ -185,7 +185,42 @@ object ErrorText {
         "negative_share" to "A discount makes someone’s share negative.",
         "unassigned_item" to "Every item needs at least one person.",
         "paid_mismatch" to "What people paid must add up to the total.",
+        "bad_date" to "That date does not exist.",
+        "unsafe_integer" to "That amount is too large.",
+        "unbalanced" to "The amounts do not balance. Check the split and who paid.",
     )
+
+    /** The part of the expense form an error belongs to (the same map as `fieldFor` in apps/web/src/lib/split-form.ts). */
+    enum class FormField { DESCRIPTION, AMOUNT, PEOPLE, PAYER, SPLIT }
+
+    private val fields = mapOf(
+        "bad_amount" to FormField.AMOUNT,
+        "too_many_decimals" to FormField.AMOUNT,
+        "negative_amount" to FormField.AMOUNT,
+        "unsafe_integer" to FormField.AMOUNT,
+        "unknown_currency" to FormField.AMOUNT,
+        "no_participants" to FormField.PEOPLE,
+        "not_a_member" to FormField.PEOPLE,
+        "not_a_friend" to FormField.PEOPLE,
+        "actor_not_in_expense" to FormField.PEOPLE,
+        "paid_mismatch" to FormField.PAYER,
+        "sum_mismatch" to FormField.SPLIT,
+        "percent_total" to FormField.SPLIT,
+        "zero_weights" to FormField.SPLIT,
+        "adjustment_exceeds_total" to FormField.SPLIT,
+        "negative_share" to FormField.SPLIT,
+        "unassigned_item" to FormField.SPLIT,
+    )
+
+    /** The error code inside an API or money error, if it has one. */
+    fun code(error: Throwable): String? = when (error) {
+        is ApiError -> error.code
+        is MoneyError -> error.code.code
+        else -> null
+    }
+
+    /** Which field an error belongs to, or null for errors about the whole form. */
+    fun fieldFor(error: Throwable): FormField? = code(error)?.let { fields[it] }
 
     fun message(code: String, status: Int = 400): String =
         messages[code] ?: if (status >= 500) "Something went wrong on our side. Try again." else "Something went wrong. Try again."

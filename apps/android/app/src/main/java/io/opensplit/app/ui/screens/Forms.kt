@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,6 +49,7 @@ import io.opensplit.app.core.AppState
 import io.opensplit.app.core.ApiError
 import io.opensplit.app.core.Categories
 import io.opensplit.app.core.ErrorText
+import io.opensplit.app.core.ErrorText.FormField
 import io.opensplit.app.core.Expense
 import io.opensplit.app.core.Format
 import io.opensplit.app.core.InviteInfo
@@ -143,7 +149,20 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
     /** The split of an expense made on the web or from a receipt: kept as it is. */
     var lockedInput by remember { mutableStateOf<ExpenseInput?>(null) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    /** True after the first Save that failed: from then on, field errors show live. */
+    var attempted by remember { mutableStateOf(false) }
+    /** An error the server sent back, kept until the next Save. */
+    var serverError by remember { mutableStateOf<Pair<FormField?, String>?>(null) }
+    /** Where to scroll after a failed Save; null is the top of the form. */
+    var revealTarget by remember { mutableStateOf<FormField?>(null) }
+    /** Goes up by one on each failed Save: runs the scroll, the shake and the haptic. */
+    var shakeCount by remember { mutableIntStateOf(0) }
+    val mainRequester = remember { BringIntoViewRequester() }
+    val peopleRequester = remember { BringIntoViewRequester() }
+    val payerRequester = remember { BringIntoViewRequester() }
+    val splitRequester = remember { BringIntoViewRequester() }
+    val topRequester = remember { BringIntoViewRequester() }
+    val haptics = LocalHapticFeedback.current
     val clientId = remember { newClientId() }
     var ready by remember { mutableStateOf(false) }
     var pickCategory by remember { mutableStateOf(false) }
@@ -184,6 +203,53 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
     }
 
     val preview: Result<ExpenseResult> = runCatching { computeExpense(buildInput()) }
+
+    /** What is wrong with the form now: by field, plus anything that belongs to no field. */
+    fun checkForm(): Pair<Map<FormField, String>, String?> {
+        val fields = mutableMapOf<FormField, String>()
+        var top: String? = null
+        if (description.isBlank()) fields[FormField.DESCRIPTION] = "Enter a description."
+        if (group == null && groupId == null && friendIds.isEmpty() && existing == null) {
+            fields[FormField.PEOPLE] = "Choose a group, or the friends in this expense."
+        }
+        preview.exceptionOrNull()?.let { e ->
+            var field = ErrorText.fieldFor(e)
+            // A split made elsewhere has no amount, payer or split rows to point at.
+            if (lockedInput != null && field != FormField.PEOPLE) field = null
+            if (field != null) {
+                if (field !in fields) fields[field] = ErrorText.message(e)
+            } else {
+                top = ErrorText.message(e)
+            }
+        }
+        return fields to top
+    }
+
+    /** Scroll to the field with the error, shake it, and buzz. */
+    fun fail(field: FormField?) {
+        attempted = true
+        revealTarget = field
+        shakeCount++
+        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+    }
+
+    LaunchedEffect(shakeCount) {
+        if (shakeCount == 0) return@LaunchedEffect
+        val requester = when (revealTarget) {
+            FormField.DESCRIPTION, FormField.AMOUNT -> mainRequester
+            FormField.PEOPLE -> peopleRequester
+            FormField.PAYER -> payerRequester
+            FormField.SPLIT -> splitRequester
+            null -> topRequester
+        }
+        requester.bringIntoView()
+    }
+
+    // Field errors show after a failed Save, then update as the person types.
+    val live = if (attempted) checkForm() else emptyMap<FormField, String>() to null
+    val errors = live.first.toMutableMap()
+    serverError?.let { (field, message) -> if (field != null && field !in errors) errors[field] = message }
+    val topError = serverError?.takeIf { it.first == null }?.second ?: live.second
 
     fun prefill(e: Expense) {
         description = e.description
@@ -242,19 +308,17 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
     }
 
     fun save() {
-        error = null
-        if (description.isBlank()) {
-            error = "Enter a description."
-            return
-        }
-        if (group == null && groupId == null && friendIds.isEmpty() && existing == null) {
-            error = "Choose a group, or the friends in this expense."
+        serverError = null
+        val (fields, top) = checkForm()
+        val first = listOf(FormField.DESCRIPTION, FormField.AMOUNT, FormField.PEOPLE, FormField.PAYER, FormField.SPLIT).firstOrNull { it in fields }
+        if (first != null || top != null) {
+            fail(first)
             return
         }
         val input = try {
             buildInput().also { computeExpense(it) }
         } catch (e: Throwable) {
-            error = ErrorText.message(e)
+            fail(ErrorText.fieldFor(e))
             return
         }
         saving = true
@@ -288,7 +352,9 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
                 app.refresh()
             } catch (e: Throwable) {
                 if ((e as? ApiError)?.code == "version_conflict") app.refresh()
-                error = ErrorText.message(e)
+                val field = ErrorText.fieldFor(e)
+                serverError = field to ErrorText.message(e)
+                fail(field)
             } finally {
                 saving = false
             }
@@ -303,7 +369,13 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
         busy = saving,
         onConfirm = ::save,
     ) {
-        Panel {
+        Box(Modifier.bringIntoViewRequester(topRequester)) { ErrorNote(topError) }
+
+        Panel(
+            modifier = Modifier.bringIntoViewRequester(mainRequester),
+            error = errors[FormField.DESCRIPTION] ?: errors[FormField.AMOUNT],
+            shake = shakeCount,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.padding(start = 12.dp).size(44.dp).clip(RoundedCornerShape(13.dp)).background(Palette.CardHigh).clickable { pickCategory = true },
@@ -323,8 +395,15 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
         }
 
         // With: a group, or friends.
+        val peopleModifier = Modifier.bringIntoViewRequester(peopleRequester)
         if (!fixedGroup) {
-            Panel(title = "With", footer = if (groupId == null && friendIds.isEmpty()) "Choose a group, or the friends in this expense." else null) {
+            Panel(
+                modifier = peopleModifier,
+                title = "With",
+                footer = if (groupId == null && friendIds.isEmpty()) "Choose a group, or the friends in this expense." else null,
+                error = errors[FormField.PEOPLE],
+                shake = shakeCount,
+            ) {
                 MenuPicker("Group", groupId, listOf<String?>(null) + app.groups.map { it.id }, { id -> id?.let { g -> app.groups.firstOrNull { it.id == g }?.name } ?: "No group" }, { groupId = it })
                 if (groupId == null) {
                     app.friends.forEach { f ->
@@ -339,14 +418,23 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
                 }
             }
         } else if (group != null) {
-            Panel { ListRow(leading = { Icon(groupIcon(group!!.type), null, tint = Palette.Banana) }) { RowSubtitle("Group"); RowTitle(group!!.name) } }
+            Panel(modifier = peopleModifier, error = errors[FormField.PEOPLE], shake = shakeCount) {
+                ListRow(leading = { Icon(groupIcon(group!!.type), null, tint = Palette.Banana) }) { RowSubtitle("Group"); RowTitle(group!!.name) }
+            }
         } else if (friendIds.isNotEmpty()) {
-            Panel { ListRow { RowSubtitle("With"); RowTitle(friendIds.joinToString(", ") { name(it) }) } }
+            Panel(modifier = peopleModifier, error = errors[FormField.PEOPLE], shake = shakeCount) {
+                ListRow { RowSubtitle("With"); RowTitle(friendIds.joinToString(", ") { name(it) }) }
+            }
         }
 
         if (lockedInput == null) {
             // Paid by
-            Panel(title = "Paid by") {
+            Panel(
+                modifier = Modifier.bringIntoViewRequester(payerRequester),
+                title = "Paid by",
+                error = errors[FormField.PAYER],
+                shake = shakeCount,
+            ) {
                 MenuPicker("Paid by", payer, people.map { it.id } + "multiple", { if (it == "multiple") "More than one person" else name(it) }, { payer = it })
                 if (payer == "multiple") {
                     people.forEach { p ->
@@ -356,7 +444,13 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
                 }
             }
             // Split
-            Panel(title = "Split ${splitKind.label.lowercase()}", footer = splitKind.hint) {
+            Panel(
+                modifier = Modifier.bringIntoViewRequester(splitRequester),
+                title = "Split ${splitKind.label.lowercase()}",
+                footer = splitKind.hint,
+                error = errors[FormField.SPLIT],
+                shake = shakeCount,
+            ) {
                 Box(Modifier.padding(12.dp)) {
                     Segmented(SplitKind.entries, splitKind, { it.short }, { splitKind = it })
                 }
@@ -409,7 +503,10 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
                             }) { RowTitle(name(line.user)) }
                         }
                     },
-                    onFailure = { ListRow { RowSubtitle(ErrorText.message(it), maxLines = 3) } },
+                    onFailure = {
+                        // After a failed Save, the field itself shows this error.
+                        if (!(attempted && ErrorText.fieldFor(it) != null)) ListRow { RowSubtitle(ErrorText.message(it), maxLines = 3) }
+                    },
                 )
             }
         }
@@ -423,8 +520,6 @@ fun ExpenseFormSheet(app: AppState, startGroupId: String?, friendId: String?, ex
             Hairline()
             InlineField(notes, { notes = it }, "Notes", singleLine = false)
         }
-
-        ErrorNote(error)
     }
 
     if (pickCategory) {
@@ -479,7 +574,15 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
     var currency by remember { mutableStateOf(draft.currency ?: app.me?.defaultCurrency ?: "USD") }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    /** True after the first Record that failed: from then on, field errors show live. */
+    var attempted by remember { mutableStateOf(false) }
+    /** An error the server sent back: (true when it is about the payment panel, message). */
+    var serverError by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var revealPanel by remember { mutableStateOf(true) }
+    var shakeCount by remember { mutableIntStateOf(0) }
+    val panelRequester = remember { BringIntoViewRequester() }
+    val topRequester = remember { BringIntoViewRequester() }
+    val haptics = LocalHapticFeedback.current
     val clientId = remember { newClientId() }
 
     val people: List<User> = group?.members?.map { it.user } ?: (listOfNotNull(app.me?.asUser()) + app.friends.map { it.user })
@@ -505,9 +608,35 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
         people.firstOrNull { it.id == to }?.let { PaymentLinks.links(it.paymentHandles, cleanAmount, currency, "OpenSplit settle up") } ?: emptyList()
     } else emptyList()
 
+    /** What is wrong with the payment now, or null. */
+    fun checkForm(): String? = when {
+        to.isEmpty() || from == to -> "Choose two different people."
+        cleanAmount == null -> ErrorText.message("bad_amount")
+        else -> null
+    }
+
+    fun fail(onPanel: Boolean) {
+        attempted = true
+        revealPanel = onPanel
+        shakeCount++
+        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+    }
+
+    LaunchedEffect(shakeCount) {
+        if (shakeCount == 0) return@LaunchedEffect
+        (if (revealPanel) panelRequester else topRequester).bringIntoView()
+    }
+
+    val panelError = (if (attempted) checkForm() else null) ?: serverError?.takeIf { it.first }?.second
+    val topError = serverError?.takeIf { !it.first }?.second
+
     fun save() {
+        serverError = null
+        if (checkForm() != null) {
+            fail(onPanel = true)
+            return
+        }
         val value = cleanAmount ?: return
-        error = null
         saving = true
         scope.launch {
             val body = buildJsonObject {
@@ -530,7 +659,9 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
                 onClose()
                 app.refresh()
             } catch (e: Throwable) {
-                error = ErrorText.message(e)
+                val onPanel = ErrorText.code(e) == "duplicate_user" || ErrorText.fieldFor(e) == FormField.AMOUNT
+                serverError = onPanel to ErrorText.message(e)
+                fail(onPanel)
             } finally {
                 saving = false
             }
@@ -541,10 +672,11 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
         title = "Settle up",
         onClose = onClose,
         confirm = "Record",
-        confirmEnabled = !saving && cleanAmount != null && from != to && to.isNotEmpty(),
+        confirmEnabled = !saving,
         busy = saving,
         onConfirm = ::save,
     ) {
+        Box(Modifier.bringIntoViewRequester(topRequester)) { ErrorNote(topError) }
         val suggested = group?.debts?.filter { it.from == meId || it.to == meId } ?: emptyList()
         if (suggested.isNotEmpty()) {
             Panel(title = "Suggested") {
@@ -576,7 +708,7 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
             }
         }
 
-        Panel {
+        Panel(modifier = Modifier.bringIntoViewRequester(panelRequester), error = panelError, shake = shakeCount) {
             MenuPicker("Who paid", from, people.map { it.id }, ::name, { from = it })
             Hairline()
             MenuPicker("Who got the money", to, people.map { it.id }, ::name, { to = it })
@@ -606,7 +738,6 @@ fun SettleUpSheet(app: AppState, draft: SettleDraft, onClose: () -> Unit) {
                 }
             }
         }
-        ErrorNote(error)
     }
 }
 

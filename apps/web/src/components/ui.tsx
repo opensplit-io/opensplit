@@ -85,23 +85,57 @@ export function IconButton({
 const fieldClass =
   'w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm text-zinc-900 ring-1 ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-brand-500 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700';
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
-  { className, ...rest },
+/** A field with an error: red ring, also when focused. */
+const invalidClass = 'ring-2 ring-red-500 focus:ring-red-500 dark:ring-red-400 dark:focus:ring-red-400';
+
+/** `invalid` marks the field red and sets `aria-invalid`. Pass `aria-describedby` to point at its FieldError. */
+type Invalid = { invalid?: boolean };
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & Invalid>(function Input(
+  { className, invalid, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={cx(fieldClass, className)} {...rest} />;
+  return <input ref={ref} aria-invalid={invalid || undefined} className={cx(fieldClass, invalid && invalidClass, className)} {...rest} />;
 });
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
-  return <textarea className={cx(fieldClass, 'min-h-24', className)} {...rest} />;
+export function Textarea({ className, invalid, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & Invalid & { ref?: Ref<HTMLTextAreaElement> }) {
+  return <textarea aria-invalid={invalid || undefined} className={cx(fieldClass, 'min-h-24', invalid && invalidClass, className)} {...rest} />;
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, children, invalid, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & Invalid) {
   return (
-    <select className={cx(fieldClass, 'appearance-auto pr-8', className)} {...rest}>
+    <select aria-invalid={invalid || undefined} className={cx(fieldClass, 'appearance-auto pr-8', invalid && invalidClass, className)} {...rest}>
       {children}
     </select>
   );
+}
+
+/** The error for one field, shown right under it. */
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-sm font-medium text-red-600 dark:text-red-400">
+      {children}
+    </p>
+  );
+}
+
+/**
+ * Bring a field with an error to the person's attention: scroll it to the
+ * middle of its scroll area, focus its first control, and shake it.
+ */
+export function revealError(el: HTMLElement | null) {
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const control = el.matches('input, select, textarea')
+    ? el
+    : (el.querySelector<HTMLElement>('[aria-invalid="true"]') ?? el.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea'));
+  control?.focus({ preventScroll: true });
+  // Restart the animation when it is already on the element.
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+  el.addEventListener('animationend', () => el.classList.remove('shake'), { once: true });
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {

@@ -82,13 +82,28 @@ const MESSAGES: Record<string, string> = {
   unassigned_item: 'Every item needs at least one person.',
   paid_mismatch: 'What people paid must add up to the total.',
   bad_date: 'That date does not exist.',
+  unsafe_integer: 'That amount is too large.',
+  unbalanced: 'The amounts do not balance. Check the split and who paid.',
+  // Form codes (apps/web/src/lib/split-form.ts)
+  no_amount: 'Enter an amount above zero.',
+  no_payer: 'Choose who paid.',
+  no_description: 'Enter a description.',
 };
+
+/** True when `code` has its own message (not the generic fallback). */
+export function hasMessage(code: string): boolean {
+  return code in MESSAGES;
+}
 
 export function messageFor(error: unknown): string {
   const code = error instanceof ApiError ? error.code : error instanceof Error && 'code' in error ? String((error as { code: unknown }).code) : '';
   return MESSAGES[code] ?? (error instanceof ApiError && error.status >= 500 ? 'Something went wrong on our side. Try again.' : 'Something went wrong. Try again.');
 }
 
+/** Plain text for an error code. Never shows the raw code to people. */
 export function codeMessage(code: string): string {
-  return MESSAGES[code] ?? code;
+  const message = MESSAGES[code];
+  if (message) return message;
+  console.warn(`No message for error code "${code}"`);
+  return 'Something went wrong. Try again.';
 }

@@ -76,6 +76,28 @@
   }
 }
 
+/* A short side-to-side shake for a field with an error (see revealError in ui.tsx). */
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15%,
+  55% {
+    transform: translateX(-8px);
+  }
+  35%,
+  75% {
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shake {
+    animation: shake 0.4s ease-in-out;
+  }
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
