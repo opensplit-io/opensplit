@@ -50,6 +50,10 @@ targets:
       path: OpenSplit/Info.plist
       properties:
         CFBundleDisplayName: OpenSplit
+        # Read the build settings, so `CURRENT_PROJECT_VERSION=N` on the command line
+        # sets the build number (App Store Connect needs a new one per upload).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -95,6 +99,10 @@ targets:
       path: OpenSplitWidget/Info.plist
       properties:
         CFBundleDisplayName: OpenSplit
+        # Read the build settings, so `CURRENT_PROJECT_VERSION=N` on the command line
+        # sets the build number (App Store Connect needs a new one per upload).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
