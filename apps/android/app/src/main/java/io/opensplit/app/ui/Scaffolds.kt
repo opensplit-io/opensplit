@@ -67,6 +67,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -321,6 +322,22 @@ fun InlineField(value: String, onChange: (String) -> Unit, placeholder: String, 
             textStyle = style.copy(color = Palette.Text),
             cursorBrush = SolidColor(Palette.Banana),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** The same field, with the cursor and selection: for fields that insert at the cursor (dictation). */
+@Composable
+fun InlineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String, style: TextStyle = MaterialTheme.typography.bodyLarge, singleLine: Boolean = true, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        if (value.text.isEmpty()) Text(placeholder, style = style, color = Palette.Muted.copy(alpha = 0.7f))
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = singleLine,
+            textStyle = style.copy(color = Palette.Text),
+            cursorBrush = SolidColor(Palette.Banana),
             modifier = Modifier.fillMaxWidth(),
         )
     }

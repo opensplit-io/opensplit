@@ -59,7 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +77,7 @@ import io.opensplit.app.core.Format
 import io.opensplit.app.core.Receipt
 import io.opensplit.app.core.ReceiptItem
 import io.opensplit.app.core.SavedExpense
+import io.opensplit.app.core.insertDictated
 import io.opensplit.app.ui.Avatar
 import io.opensplit.app.ui.BananaButton
 import io.opensplit.app.ui.CurrencyChip
@@ -128,7 +131,11 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var mode by remember { mutableStateOf("split") } // split, edit, save, share
-    var words by remember { mutableStateOf("") }
+    /** The "who had what" field, with its cursor, so dictation goes in where the cursor is. */
+    var wordsField by remember { mutableStateOf(TextFieldValue("")) }
+    val words = wordsField.text
+    /** The selection when Dictate was tapped: the speech screen's result goes there. */
+    var dictateAt by remember { mutableStateOf(TextRange.Zero) }
     val aiOn = ai?.availability?.available == true
     val shareUrl = Api.url("/receipts/$receiptId").replace(Regex("^http://10\\.0\\.2\\.2:\\d+"), "https://opensplit.io")
 
@@ -197,15 +204,18 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { uploadUri(it) } }
 
-    // Dictation: Android's own speech screen (it asks for the microphone itself). The words go after what is typed.
+    // Dictation: Android's own speech screen (it asks for the microphone itself). Like the iPhone
+    // keyboard, the words go in at the cursor, or replace the selected text.
     val dictate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrEmpty()) {
-            words = if (words.isBlank()) spoken else "${words.trim()} $spoken"
+            val (text, cursor) = insertDictated(wordsField.text, dictateAt.min, dictateAt.max, spoken)
+            wordsField = TextFieldValue(text, TextRange(cursor))
         }
     }
 
     fun startDictation() {
+        dictateAt = wordsField.selection
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say who had what")
@@ -436,7 +446,7 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                 }
                 if (aiOn) {
                     Panel(title = "Or say who had what", footer = "Type it, or tap Dictate and say it. Use the names of the people on this receipt.") {
-                        InlineField(words, { words = it }, WORDS_PLACEHOLDER, singleLine = false)
+                        InlineField(wordsField, { wordsField = it }, WORDS_PLACEHOLDER, singleLine = false)
                         Hairline()
                         ListRow(
                             onClick = if (busy == null) ({ startDictation() }) else null,
@@ -446,7 +456,7 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                         ListRow(
                             onClick = if (words.trim().length >= 3 && busy == null) ({
                                 val text = words.trim()
-                                run("assign", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/assign", buildJsonObject { put("text", text) }) }, { words = "" })
+                                run("assign", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/assign", buildJsonObject { put("text", text) }) }, { wordsField = TextFieldValue("") })
                             }) else null,
                             leading = { Icon(Icons.Rounded.AutoAwesome, null, tint = Palette.Banana) },
                         ) { RowTitle("Assign", color = if (words.trim().length >= 3) Palette.Banana else Palette.Muted) }

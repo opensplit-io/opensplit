@@ -233,11 +233,14 @@ struct ReceiptView: View {
                 }
                 if aiOn {
                     Section {
-                        // While dictating, the field has focus and the cursor stays at the
-                        // end, so you can see where the next words go.
+                        // While dictating, the field has focus and the cursor shows where
+                        // the next words go. Edits and cursor moves are passed on, so
+                        // dictation never puts back text you deleted.
                         TextField(Self.wordsPlaceholder, text: $words, selection: $wordsSelection, axis: .vertical)
                             .lineLimit(3...6)
                             .focused($wordsFocused)
+                            .onChange(of: words) { _, _ in wordsEdited() }
+                            .onChange(of: wordsSelection) { _, _ in wordsEdited() }
                             .accessibilityIdentifier("assignWords")
                         HStack {
                             // Two buttons in one row: borderless, so each takes its own taps.
@@ -372,15 +375,32 @@ struct ReceiptView: View {
         if dictation.isListening {
             dictation.stop()
         } else {
+            let selection = wordsSelectionRange
             wordsFocused = true
             Task {
-                await dictation.start(prefix: words) { text in
-                    // Always add at the end: the merger never removes what was said.
+                // Like the keyboard's microphone: words go in at the cursor, or over the selection.
+                await dictation.start(text: words, selection: selection) { text, cursor in
                     words = text
-                    wordsSelection = TextSelection(insertionPoint: words.endIndex)
+                    wordsSelection = TextSelection(insertionPoint: String.Index(utf16Offset: cursor, in: text))
                 }
             }
         }
+    }
+
+    /// The words field's selection as UTF-16 offsets, or nil when the field has none.
+    private var wordsSelectionRange: Range<Int>? {
+        guard case .selection(let range) = wordsSelection?.indices else { return nil }
+        let length = words.utf16.count
+        let lower = min(range.lowerBound.utf16Offset(in: words), length)
+        let upper = min(range.upperBound.utf16Offset(in: words), length)
+        return lower..<max(lower, upper)
+    }
+
+    /// While dictating, an edit or a cursor move tells dictation where the next words go.
+    private func wordsEdited() {
+        guard dictation.isListening else { return }
+        let end = words.utf16.count
+        dictation.userEdited(text: words, selection: wordsSelectionRange ?? end..<end)
     }
 
     private func scan() async {

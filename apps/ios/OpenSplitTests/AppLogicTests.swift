@@ -60,32 +60,74 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(Format.cleanAmount(" 12,50 "), "12.50")
     }
 
+    /// The field with a `|` where the cursor is, after a dictation update.
+    private func show(_ change: (text: String, cursor: Int)?) -> String {
+        guard let change else { return "(no change)" }
+        let at = String.Index(utf16Offset: change.cursor, in: change.text)
+        return String(change.text[..<at]) + "|" + String(change.text[at...])
+    }
+
     func testDictationKeepsWhatWasSaidBeforeAPause() {
-        var merger = DictationMerger(base: "Kevin had a beer,")
+        var merger = DictationMerger(text: "Kevin had a beer,")
         // Partial results revise the utterance in progress.
         _ = merger.update("Sara", finished: false)
         _ = merger.update("Sara had oolong", finished: false)
-        XCTAssertEqual(merger.update("Sara had oolong tea", finished: false), "Kevin had a beer, Sara had oolong tea")
+        XCTAssertEqual(show(merger.update("Sara had oolong tea", finished: false)), "Kevin had a beer, Sara had oolong tea|")
         // A pause ends the utterance; the next one starts from empty.
         _ = merger.update("Sara had oolong tea.", finished: true)
-        XCTAssertEqual(merger.update("Ray", finished: false), "Kevin had a beer, Sara had oolong tea. Ray")
-        XCTAssertEqual(merger.update("Ray had oil noodles", finished: true), "Kevin had a beer, Sara had oolong tea. Ray had oil noodles")
+        XCTAssertEqual(show(merger.update("Ray", finished: false)), "Kevin had a beer, Sara had oolong tea. Ray|")
+        XCTAssertEqual(show(merger.update("Ray had oil noodles", finished: true)), "Kevin had a beer, Sara had oolong tea. Ray had oil noodles|")
     }
 
     func testDictationKeepsTextWhenTheRecognizerRestartsWithoutSaying() {
-        var merger = DictationMerger(base: "")
+        var merger = DictationMerger(text: "")
         _ = merger.update("Sara had oolong tea and Ray had the noodles", finished: false)
         // No end signal, but the transcript starts over: keep the old words.
-        XCTAssertEqual(merger.update("Kevin", finished: false), "Sara had oolong tea and Ray had the noodles Kevin")
-        XCTAssertEqual(merger.update("Kevin had a beer", finished: false), "Sara had oolong tea and Ray had the noodles Kevin had a beer")
+        XCTAssertEqual(show(merger.update("Kevin", finished: false)), "Sara had oolong tea and Ray had the noodles Kevin|")
+        XCTAssertEqual(show(merger.update("Kevin had a beer", finished: false)), "Sara had oolong tea and Ray had the noodles Kevin had a beer|")
     }
 
     func testDictationDropsARepeatOfTheLastUtterance() {
-        var merger = DictationMerger(base: "")
+        var merger = DictationMerger(text: "")
         _ = merger.update("Sara had tea.", finished: true)
         // Some recognizers send the finished words again before the new ones.
-        XCTAssertEqual(merger.update("Sara had tea.", finished: false), "Sara had tea.")
-        XCTAssertEqual(merger.update("Sara had tea. Ray had noodles", finished: false), "Sara had tea. Ray had noodles")
+        XCTAssertEqual(show(merger.update("Sara had tea.", finished: false)), "(no change)")
+        XCTAssertEqual(show(merger.update("Sara had tea. Ray had noodles", finished: false)), "Sara had tea. Ray had noodles|")
+    }
+
+    func testDictationInsertsAtTheCursor() {
+        let text = "Kevin had a beer. Ray had noodles."
+        var merger = DictationMerger(text: text, selection: 17..<17) // after "beer."
+        XCTAssertEqual(show(merger.update("Sara had tea.", finished: false)), "Kevin had a beer. Sara had tea.| Ray had noodles.")
+    }
+
+    func testDictationReplacesTheSelection() {
+        let text = "Kevin had a beer and Sara had tea"
+        var merger = DictationMerger(text: text, selection: 10..<16) // "a beer"
+        XCTAssertEqual(show(merger.update("two beers", finished: true)), "Kevin had two beers| and Sara had tea")
+    }
+
+    func testDictationKeepsDeletedTextDeleted() {
+        var merger = DictationMerger(text: "Sara had tea.")
+        XCTAssertEqual(show(merger.update("Ray had noodles.", finished: true)), "Sara had tea. Ray had noodles.|")
+        // The person selects "Sara had tea. " and deletes it; the cursor is at the start.
+        merger.userEdited(text: "Ray had noodles.", selection: 0..<0)
+        XCTAssertEqual(show(merger.update("Kevin had a beer.", finished: false)), "Kevin had a beer.| Ray had noodles.")
+    }
+
+    func testDictationMovesWithTheCursorInTheMiddleOfAnUtterance() {
+        var merger = DictationMerger(text: "Hello.")
+        XCTAssertEqual(show(merger.update("Sara had", finished: false)), "Hello. Sara had|")
+        // Tap at the start of the field while still speaking.
+        merger.userEdited(text: "Hello. Sara had", selection: 0..<0)
+        XCTAssertEqual(show(merger.update("Sara had oolong tea", finished: false)), "oolong tea| Hello. Sara had")
+    }
+
+    func testDictationIgnoresTheCursorItSetItself() {
+        var merger = DictationMerger(text: "")
+        let change = merger.update("Sara", finished: false)!
+        merger.userEdited(text: change.text, selection: change.cursor..<change.cursor)
+        XCTAssertEqual(show(merger.update("Sara had tea", finished: false)), "Sara had tea|")
     }
 
     func testClientIdsMatchTheAPIPattern() {

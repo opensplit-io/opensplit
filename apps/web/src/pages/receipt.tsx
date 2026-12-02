@@ -11,7 +11,7 @@ import { api, ApiError } from '../lib/api';
 import { startTopUp } from '../lib/billing';
 import { codeMessage, messageFor } from '../lib/errors';
 import { money, today } from '../lib/format';
-import { useDictation } from '../lib/dictation';
+import { applyToField, useDictation } from '../lib/dictation';
 import { useT } from '../lib/i18n';
 import { prepareImage } from '../lib/image';
 import { queryClient, refreshAll, useAiStatus, useBilling, useReceipt } from '../lib/query';
@@ -60,16 +60,19 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const wordsField = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  /** Dictated text always goes at the end, and the cursor stays after it. */
-  const showDictated = (text: string) => {
-    setWords(text);
-    requestAnimationFrame(() => {
-      const field = wordsField.current;
-      if (!field) return;
-      field.focus();
-      field.setSelectionRange(text.length, text.length);
-      field.scrollTop = field.scrollHeight;
+  /** Dictate into the words field: at its cursor, or over its selection, like the iPhone keyboard. */
+  const startDictation = () => {
+    const field = wordsField.current;
+    dictation.start({
+      text: words,
+      selectionStart: field?.selectionStart ?? words.length,
+      selectionEnd: field?.selectionEnd ?? words.length,
+      apply: (change) => applyToField(wordsField.current, setWords, change),
     });
+  };
+  /** While dictating, an edit or a cursor move tells dictation where the next words go. */
+  const wordsEdited = (field: HTMLTextAreaElement) => {
+    if (dictation.listening) dictation.userEdited(field.value, field.selectionStart, field.selectionEnd);
   };
   const people = useMemo(() => new Map(r.people.map((p) => [p.id, p])), [r.people]);
   const name = (id: string) => (id === me.id ? t('common.you', 'You') : (people.get(id)?.name.split(' ')[0] ?? '?'));
@@ -384,7 +387,11 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                   ref={wordsField}
                   id="assign-words"
                   value={words}
-                  onChange={(e) => setWords(e.target.value)}
+                  onChange={(e) => {
+                    setWords(e.target.value);
+                    wordsEdited(e.target);
+                  }}
+                  onSelect={(e) => wordsEdited(e.currentTarget)}
                   placeholder={t('receipt.wordsPlaceholder', WORDS_PLACEHOLDER)}
                   className="min-h-20"
                   maxLength={2000}
@@ -399,7 +406,9 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
                       size="sm"
                       variant={dictation.listening ? 'danger' : 'secondary'}
                       icon={dictation.listening ? <Square className="size-4" /> : <Mic className="size-4" />}
-                      onClick={() => (dictation.listening ? dictation.stop() : dictation.start(words, showDictated))}
+                      // Keep the cursor in the field: the button must not take focus, or the selection is lost.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => (dictation.listening ? dictation.stop() : startDictation())}
                     >
                       {dictation.listening ? t('receipt.dictateStop', 'Stop') : t('receipt.dictate', 'Dictate')}
                     </Button>
