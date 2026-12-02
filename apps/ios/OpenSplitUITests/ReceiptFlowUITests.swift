@@ -128,6 +128,13 @@ final class ReceiptFlowUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         shot("after-choosing")
 
+        // The first AI action asks before anything goes to the AI (App Review 5.1.2(i)).
+        let consent = app.alerts["Let AI read your receipts?"]
+        if consent.waitForExistence(timeout: 20) {
+            shot("ai-consent")
+            consent.buttons["Allow"].tap()
+        }
+
         let ramen = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'ramen'")).firstMatch
         XCTAssertTrue(ramen.waitForExistence(timeout: 120), "the AI read the items (status: \(status.label))")
         shot("items-read")

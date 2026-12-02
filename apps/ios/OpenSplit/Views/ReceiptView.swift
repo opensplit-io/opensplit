@@ -26,6 +26,17 @@ struct ReceiptView: View {
     @State private var dictation = Dictation()
     @State private var wordsSelection: TextSelection?
     @FocusState private var wordsFocused: Bool
+    /// The person said yes to sending receipts to the AI (App Review Guideline 5.1.2(i)).
+    @AppStorage("aiShareConsent") private var aiConsent = false
+    /// An AI action waiting for that yes.
+    @State private var pendingAI: AIAction?
+
+    enum AIAction: Identifiable {
+        case scan, assign
+        var id: Self { self }
+    }
+
+    static let aiConsentText = "To read a receipt, OpenSplit sends the photo to Anthropic, an AI company. When you say who had what, your words and the names of the people on the receipt go too. It is used only to sort this receipt. See the Privacy Policy at opensplit.io/privacy."
 
     /// A nod to the Japan trip. Names must match the people on the receipt.
     static let wordsPlaceholder = "e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
@@ -89,6 +100,20 @@ struct ReceiptView: View {
             Task { await usePhoto(item) }
         }
         .onDisappear { dictation.stop() }
+        // Asked once, before anything is sent to the AI. "Not now" keeps typing the items free.
+        .alert(
+            "Let AI read your receipts?",
+            isPresented: Binding(get: { pendingAI != nil }, set: { if !$0 { pendingAI = nil } }),
+            presenting: pendingAI
+        ) { action in
+            Button("Allow") {
+                aiConsent = true
+                Task { await performAI(action) }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: { _ in
+            Text(Self.aiConsentText)
+        }
     }
 
     /// What the photo row says: what is happening now, or why AI reading is off.
@@ -403,7 +428,21 @@ struct ReceiptView: View {
         dictation.userEdited(text: words, selection: wordsSelectionRange ?? end..<end)
     }
 
-    private func scan() async {
+    /// AI actions go through here: the first one asks for permission.
+    private func requestAI(_ action: AIAction) async {
+        if aiConsent { await performAI(action) } else { pendingAI = action }
+    }
+
+    private func performAI(_ action: AIAction) async {
+        switch action {
+        case .scan: await sendScan()
+        case .assign: await sendAssign()
+        }
+    }
+
+    private func scan() async { await requestAI(.scan) }
+
+    private func sendScan() async {
         await run("scan") { try await APIClient.shared.send("POST", "/api/receipts/\(receiptId)/scan", as: Receipt.self) }
         if error == nil { app.show("Receipt read. Check the items.") }
     }
@@ -414,6 +453,10 @@ struct ReceiptView: View {
 
     private func assign() async {
         dictation.stop()
+        await requestAI(.assign)
+    }
+
+    private func sendAssign() async {
         let text = words.trimmed
         await run("assign") { try await APIClient.shared.send("POST", "/api/receipts/\(receiptId)/assign", json: ["text": .string(text)], as: Receipt.self) }
         if error == nil { words = "" }
