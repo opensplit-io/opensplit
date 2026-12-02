@@ -55,6 +55,23 @@ final class ReceiptFlowUITests: XCTestCase {
         }
     }
 
+    /// The receipt credits top-up in the Account tab: the App Review screenshot
+    /// for the in-app purchase.
+    func testReceiptCreditsTopUp() throws {
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) { demo.tap() }
+        let account = app.tabBars.buttons["Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        account.tap()
+        let topUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Top up'")).firstMatch
+        for _ in 0..<8 where !topUp.exists || !topUp.isHittable { app.swipeUp() }
+        XCTAssertTrue(topUp.waitForExistence(timeout: 10), "top-up button")
+        // Bring the section header into view too.
+        app.swipeDown()
+        if !topUp.isHittable { app.swipeUp() }
+        shot("receipt-credits")
+    }
+
     /// "Settle up" and "Split a receipt" sit side by side at the same size.
     func testGroupHeaderButtonsMatch() throws {
         let demo = app.buttons["Demo sign-in"]
