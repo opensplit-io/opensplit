@@ -55,6 +55,59 @@ final class ReceiptFlowUITests: XCTestCase {
         }
     }
 
+    /// App Store screenshots: home, the Japan trip group, a receipt being split,
+    /// balances. Run on an iPhone 17 Pro Max (6.9") with seeded demo data.
+    func testAppStoreScreenshots() throws {
+        addUIInterruptionMonitor(withDescription: "notifications") { alert in
+            let no = alert.buttons["Don’t Allow"]
+            if no.exists { no.tap(); return true }
+            return false
+        }
+        // A demo user with only the seeded Japan trip (name "Dan P").
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) {
+            let name = app.textFields["Name"]
+            if name.exists {
+                name.tap()
+                name.press(forDuration: 1.2)
+                if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+                name.typeText("Dan P")
+            }
+            demo.tap()
+        }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let dontAllow = springboard.buttons["Don’t Allow"]
+        if dontAllow.waitForExistence(timeout: 4) { dontAllow.tap() }
+
+        let home = app.tabBars.buttons["Home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        home.tap()
+        sleep(2)
+        shot("appstore-1-home")
+
+        app.tabBars.buttons["Groups"].tap()
+        let group = app.staticTexts["Japan trip"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        group.tap()
+        XCTAssertTrue(app.staticTexts["Ramen at Ichiran"].waitForExistence(timeout: 10))
+        sleep(1)
+        shot("appstore-2-group")
+
+        let receipt = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Izakaya Kitsune'")).firstMatch
+        XCTAssertTrue(receipt.waitForExistence(timeout: 10), "receipt being split")
+        receipt.tap()
+        XCTAssertTrue(app.staticTexts["Oolong tea"].waitForExistence(timeout: 10))
+        sleep(1)
+        shot("appstore-3-receipt")
+        app.buttons["Close"].firstMatch.tap()
+
+        let balances = app.buttons["Balances"].firstMatch
+        XCTAssertTrue(balances.waitForExistence(timeout: 10))
+        balances.tap()
+        sleep(1)
+        shot("appstore-4-balances")
+    }
+
     /// The receipt credits top-up in the Account tab: the App Review screenshot
     /// for the in-app purchase.
     func testReceiptCreditsTopUp() throws {
