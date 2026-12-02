@@ -38,7 +38,7 @@ const MESSAGES: Record<string, string> = {
   not_a_receipt: 'That photo does not look like a receipt. Try a sharper photo, or type the items.',
   unassigned_items: 'Some items have nobody yet. Claim them, or use “Split the rest evenly”.',
   not_in_receipt: 'That person is not in this receipt.',
-  credits_required: 'You are out of receipt credits. Type the items (always free), top up in Settings, or add your own AI key.',
+  credits_required: 'You are out of receipt scans. Type the items (always free), top up in Settings, or add your own AI key.',
   needs_key: 'This server has no AI key. Add your own key in Settings to scan receipts.',
   ai_failed: 'The AI could not read this. Try again, or type the items.',
   ai_refused: 'The AI would not read this photo.',
@@ -50,7 +50,7 @@ const MESSAGES: Record<string, string> = {
   image_too_large: 'That photo is too large.',
   empty_image: 'That photo is empty.',
   // Receipt credits
-  billing_unavailable: 'Receipt credits cannot be bought here yet. Get them in the OpenSplit phone app.',
+  billing_unavailable: 'Receipt scans cannot be bought here yet. Get them in the OpenSplit phone app.',
   billing_failed: 'The payment service did not answer. Try again in a minute.',
   purchase_pending: 'The payment is still pending. Your credits arrive when it goes through.',
   purchase_other_account: 'This purchase belongs to another OpenSplit account.',

@@ -10,8 +10,8 @@
       "internalID" : "21540003",
       "localizations" : [
         {
-          "description" : "100 AI receipt reads. Paid once, no subscription.",
-          "displayName" : "100 receipt credits",
+          "description" : "100 AI receipt scans. Paid once, no subscription.",
+          "displayName" : "100 receipt scans",
           "locale" : "en_US"
         }
       ],

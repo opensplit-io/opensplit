@@ -272,7 +272,7 @@ struct CreditsSection: View {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "sparkles").foregroundStyle(Theme.banana)
                 Text("\(store.credits)").font(.title2.weight(.semibold)).monospacedDigit()
-                Text(store.credits == 1 ? "receipt left" : "receipts left").foregroundStyle(.secondary)
+                Text(store.credits == 1 ? "receipt scan left" : "receipt scans left").foregroundStyle(.secondary)
             }
             if ai?.availability.via == "own" {
                 Text("Receipt reading uses your own AI key, so no credits are used.").foregroundStyle(.secondary)
@@ -281,7 +281,7 @@ struct CreditsSection: View {
                 Task { await store.buy() }
             } label: {
                 HStack {
-                    Label("Top up \(store.packCredits) receipts", systemImage: "plus.circle.fill")
+                    Label("Top up \(store.packCredits) receipt scans", systemImage: "plus.circle.fill")
                     Spacer()
                     Text(store.packPrice).foregroundStyle(.secondary)
                 }
@@ -292,9 +292,9 @@ struct CreditsSection: View {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
         } header: {
-            Text("Receipt credits")
+            Text("Receipt scans")
         } footer: {
-            Text("\(Brand.name) is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building \(Brand.name) in the open. Typing items is always free.")
+            Text("\(Brand.name) is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit is one receipt scan. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building \(Brand.name) in the open. Typing items is always free.")
         }
     }
 }
@@ -376,7 +376,7 @@ struct AccountView: View {
     private var deleteMessage: String {
         var text = "This cannot be undone. Settle up first. Your name, email, sign-in methods and settings are removed; shared expenses stay in your friends’ history as “Deleted user”."
         if app.credits.credits > 0 {
-            text += "\n\nYour \(app.credits.credits) unused receipt credits go with the account. They cannot be moved or refunded later."
+            text += "\n\nYour \(app.credits.credits) unused receipt scans go with the account. They cannot be moved or refunded later."
         }
         return text
     }

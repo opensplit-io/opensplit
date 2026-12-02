@@ -35,7 +35,7 @@ enum ErrorText {
         "no_image": "Add a photo of the receipt first.",
         "not_a_receipt": "That photo does not look like a receipt. Try a sharper photo, or type the items.",
         "unassigned_items": "Some items have nobody yet. Claim them, or use “Split the rest evenly”.",
-        "credits_required": "You are out of receipt credits. Type the items (always free), or top up in Account.",
+        "credits_required": "You are out of receipt scans. Type the items (always free), or top up in Account.",
         "needs_key": "This server has no AI key. You can still type the items.",
         "purchase_pending": "The payment is still pending. Your credits arrive when it goes through.",
         "ai_failed": "The AI could not read this. Try again, or type the items.",

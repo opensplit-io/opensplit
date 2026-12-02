@@ -125,8 +125,8 @@ struct ReceiptView: View {
         default: break
         }
         if aiOn {
-            if ai?.availability.via == "shared" { return "Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves." }
-            if ai?.availability.via == "operator" { return "Take a photo and the items fill in by themselves. Uses 1 of your \(ai?.credits ?? 0) receipt credits." }
+            if ai?.availability.via == "shared" { return "Someone in this group shares their receipt scans with you. Take a photo and the items fill in by themselves." }
+            if ai?.availability.via == "operator" { return "Take a photo and the items fill in by themselves. Uses 1 of your \(ai?.credits ?? 0) receipt scans." }
             return "Take a photo and the items fill in by themselves."
         }
         // Say why AI is off, so a chosen photo does not look like it did nothing.

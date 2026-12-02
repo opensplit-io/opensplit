@@ -8,7 +8,7 @@ credits**:
   model's retry, and "assign in words" on that receipt are free. A credit is
   spent only when the reading works (not on "this is not a receipt").
 - Every account starts with **3 free credits** (`WELCOME_CREDITS`).
-- After that, credits come in **one pack: 100 receipts for $20, paid once**.
+- After that, credits come in **one pack: 100 receipt scans for $20, paid once**.
   No subscription, nothing renews, credits do not expire.
 - Someone can share their credits with a group. It is **off by default**, per
   group, with an optional monthly cap (`PUT /api/ai/sponsor/:groupId`).

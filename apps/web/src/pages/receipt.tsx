@@ -223,14 +223,14 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
             ) : aiOk ? (
               <p className="text-zinc-600 dark:text-zinc-300">
                 {ai.data?.availability.via === 'shared'
-                  ? t('receipt.aiShared', 'Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves.')
+                  ? t('receipt.aiShared', 'Someone in this group shares their receipt scans with you. Take a photo and the items fill in by themselves.')
                   : ai.data?.availability.via === 'operator'
-                    ? t('receipt.aiCredits', 'Take a photo and the items fill in by themselves. Uses 1 of your {{count}} receipt credits.', { count: ai.data.credits })
+                    ? t('receipt.aiCredits', 'Take a photo and the items fill in by themselves. Uses 1 of your {{count}} receipt scans.', { count: ai.data.credits })
                     : t('receipt.aiOn', 'Take a photo and the items fill in by themselves.')}
               </p>
             ) : outOfCredits ? (
               <p className="text-zinc-600 dark:text-zinc-300">
-                {t('receipt.aiTopUp', 'AI receipt sorting is out of credits. Top up {{credits}} receipts for {{price}}, once, or type the items (always free).', {
+                {t('receipt.aiTopUp', 'AI receipt sorting is out of credits. Top up {{credits}} receipt scans for {{price}}, once, or type the items (always free).', {
                   credits: ai.data?.pack.credits ?? 100,
                   price: ai.data?.pack.price ?? '$20',
                 })}

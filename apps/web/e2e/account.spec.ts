@@ -14,13 +14,13 @@ test('receipt credits show in settings, and sharing them with a group is opt-in'
   await demoSignIn(page, unique('Pia'));
   await page.goto('/settings');
   // Everyone starts with 3 free credits.
-  await expect(page.getByRole('heading', { name: 'Receipt credits' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Receipt scans' })).toBeVisible();
   await expect(page.getByTestId('credit-balance')).toHaveText('3');
   await expect(page.getByText('pays our Claude bill')).toBeVisible();
   // With a Stripe test key in the repo's .env the page sells the pack; without one it says where to top up.
   const billing = (await (await page.request.get('/api/billing')).json()) as { stripe: { available: boolean } };
   if (billing.stripe.available) {
-    await expect(page.getByRole('button', { name: 'Top up: 100 for $20' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Top up: 100 scans for $20' })).toBeVisible();
   } else {
     await expect(page.getByText('Top up in the OpenSplit iPhone or Android app.')).toBeVisible();
   }
@@ -40,7 +40,7 @@ test('receipt credits show in settings, and sharing them with a group is opt-in'
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('heading', { name: groupName })).toBeVisible();
   await page.getByRole('radio', { name: 'Balances' }).click();
-  const share = page.getByRole('switch', { name: 'Share my receipt credits with this group' });
+  const share = page.getByRole('switch', { name: 'Share my receipt scans with this group' });
   await expect(share).toHaveAttribute('aria-checked', 'false');
   await share.click();
   await expect(share).toHaveAttribute('aria-checked', 'true');

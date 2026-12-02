@@ -53,7 +53,7 @@ final class CreditStore {
 
     func buy() async {
         guard let product else {
-            message = "Receipt credits are not available in this App Store yet."
+            message = "Receipt scans are not available in this App Store yet."
             return
         }
         if billing == nil { await load() }
@@ -68,7 +68,7 @@ final class CreditStore {
             switch try await product.purchase(options: [.appAccountToken(token)]) {
             case .success(let result):
                 await send(result)
-                if message == nil { message = "Thank you! \(packCredits) receipts added. Our Claude bill thanks you too." }
+                if message == nil { message = "Thank you! \(packCredits) receipt scans added. Our Claude bill thanks you too." }
             case .pending:
                 message = "The purchase is waiting for approval. Your credits arrive when it is approved."
             case .userCancelled:

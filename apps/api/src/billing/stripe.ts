@@ -67,7 +67,7 @@ export async function createCheckout(
     // {CHECKOUT_SESSION_ID} is filled in by Stripe; it must stay unencoded.
     success_url: `${back}${join}credits=thanks&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: back,
-    'payment_intent_data[description]': '100 OpenSplit receipt credits',
+    'payment_intent_data[description]': '100 OpenSplit receipt scans',
     // Both ways back to the account: the session and the payment itself.
     client_reference_id: input.userId,
     'metadata[user_id]': input.userId,

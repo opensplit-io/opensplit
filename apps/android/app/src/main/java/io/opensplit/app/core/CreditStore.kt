@@ -123,7 +123,7 @@ class CreditStore(private val context: Context, private val app: AppState) : Pur
                 val details = product
                 val offer = details?.oneTimePurchaseOfferDetailsList?.firstOrNull()
                 if (billingClient == null || details == null || token.isNullOrEmpty()) {
-                    message = "Receipt credits are not available from Google Play yet. Try again later."
+                    message = "Receipt scans are not available from Google Play yet. Try again later."
                     return@launch
                 }
                 val productParams = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
@@ -156,7 +156,7 @@ class CreditStore(private val context: Context, private val app: AppState) : Pur
                     val before = credits
                     purchases?.forEach { send(it) }
                     load()
-                    if (credits > before) app.show("Thank you! $packCredits receipts added. Our Claude bill thanks you too.")
+                    if (credits > before) app.show("Thank you! $packCredits receipt scans added. Our Claude bill thanks you too.")
                 } finally {
                     busy = false
                 }

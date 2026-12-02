@@ -332,8 +332,8 @@ private fun GroupSettings(app: AppState, g: SplitGroup, reload: () -> Unit) {
         }
         // Shown to anyone with credits, and to anyone already sharing (so they can turn it off).
         sharing?.takeIf { it || myCredits > 0 }?.let { on ->
-            Panel(footer = "When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have $myCredits.") {
-                ToggleRow("Share my receipt credits", on, { next ->
+            Panel(footer = "When someone here is out of credits, their receipt scans use yours. One scan per receipt. You have $myCredits.") {
+                ToggleRow("Share my receipt scans", on, { next ->
                     sharing = next
                     scope.launch {
                         runCatching { Api.sendUnit("PUT", "/api/ai/sponsor/${g.id}", buildJsonObject { put("enabled", next) }) }

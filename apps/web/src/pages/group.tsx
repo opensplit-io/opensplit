@@ -250,12 +250,12 @@ function ShareCreditsToggle({ groupId }: { groupId: string }) {
     <Card className="p-3">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium">{t('group.shareCredits', 'Share my receipt credits with this group')}</p>
+          <p className="text-sm font-medium">{t('group.shareCredits', 'Share my receipt scans with this group')}</p>
           <p className="text-xs text-zinc-500">
-            {t('group.shareCreditsBody', 'When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have {{count}}.', { count: ai.data.credits })}
+            {t('group.shareCreditsBody', 'When someone here is out of credits, their receipt scans use yours. One scan per receipt. You have {{count}}.', { count: ai.data.credits })}
           </p>
         </div>
-        <Toggle checked={ai.data.sharing} disabled={busy} onChange={(on) => void change(on)} label={t('group.shareCredits', 'Share my receipt credits with this group')} />
+        <Toggle checked={ai.data.sharing} disabled={busy} onChange={(on) => void change(on)} label={t('group.shareCredits', 'Share my receipt scans with this group')} />
       </div>
       <ErrorNote>{error}</ErrorNote>
     </Card>

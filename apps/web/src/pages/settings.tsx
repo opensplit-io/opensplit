@@ -78,10 +78,10 @@ function CreditsSection() {
   const purchases = (data?.history ?? []).filter((h) => h.reason === 'purchase' || h.reason === 'refund' || h.reason === 'grant');
   return (
     <Section
-      title={t('settings.credits', 'Receipt credits')}
+      title={t('settings.credits', 'Receipt scans')}
       body={t(
         'settings.creditsBody',
-        'OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so that part runs on credits: one credit reads one receipt (reading it again is free).',
+        'OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so that part runs on credits: one credit is one receipt scan (scanning it again is free).',
       )}
     >
       {billing.isPending ? (
@@ -94,18 +94,18 @@ function CreditsSection() {
               <p className="text-2xl font-semibold tabular-nums" data-testid="credit-balance">
                 {data?.credits ?? 0}
               </p>
-              <p className="text-zinc-500">{data?.credits === 1 ? t('settings.creditsLeftOne', 'receipt left') : t('settings.creditsLeft', 'receipts left')}</p>
+              <p className="text-zinc-500">{data?.credits === 1 ? t('settings.creditsLeftOne', 'receipt scan left') : t('settings.creditsLeft', 'receipt scans left')}</p>
             </div>
             {data?.stripe.available && (
               <Button icon={<CreditCard className="size-4" />} busy={busy} onClick={() => void checkout()}>
-                {t('settings.creditsBuy', 'Top up: {{credits}} for {{price}}', { credits: pack.credits, price: pack.price })}
+                {t('settings.creditsBuy', 'Top up: {{credits}} scans for {{price}}', { credits: pack.credits, price: pack.price })}
               </Button>
             )}
           </div>
           <p className="text-zinc-500">
             {t(
               'settings.creditsWhy',
-              'A {{price}} top-up is {{credits}} receipts, paid once. No subscription, no expiry. It pays our Claude bill so we can keep building OpenSplit in the open (and keep everything else free, forever).',
+              'A {{price}} top-up is {{credits}} receipt scans, paid once. No subscription, no expiry. It pays our Claude bill so we can keep building OpenSplit in the open (and keep everything else free, forever).',
               { price: pack.price, credits: pack.credits },
             )}
           </p>
@@ -182,7 +182,7 @@ function DeleteAccount() {
             <p>{t('settings.deleteWarning', 'This cannot be undone. You will be signed out on every device.')}</p>
             {credits > 0 && (
               <p className="font-medium">
-                {t('settings.deleteCredits', 'Your {{count}} unused receipt credits go with the account. They cannot be moved or refunded later.', { count: credits })}
+                {t('settings.deleteCredits', 'Your {{count}} unused receipt scans go with the account. They cannot be moved or refunded later.', { count: credits })}
               </p>
             )}
           </div>

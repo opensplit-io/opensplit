@@ -61,19 +61,19 @@ function AdminPanel() {
     { key: 'paidCents', label: t('admin.paid', 'Paid'), numeric: true },
     { key: 'lastTopUpAt', label: t('admin.lastTopUp', 'Last top-up') },
     { key: 'freePacks', label: t('admin.freePacks', 'Free packs'), numeric: true },
-    { key: 'creditsUsed', label: t('admin.used', 'Receipts used'), numeric: true },
+    { key: 'creditsUsed', label: t('admin.used', 'Scans used'), numeric: true },
     { key: 'aiCostMicros', label: t('admin.aiCost', 'AI cost'), numeric: true },
     { key: 'balance', label: t('admin.balance', 'Credits left'), numeric: true },
   ];
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('admin.title', 'Customers')} subtitle={t('admin.subtitle', 'Receipt credits for every account. Only admins can see this page.')} />
+      <PageHeader title={t('admin.title', 'Customers')} subtitle={t('admin.subtitle', 'Receipt scans for every account. Only admins can see this page.')} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t('admin.statCustomers', 'Customers')} value={String(totals.customers)} note={t('admin.statPaying', '{{n}} paying', { n: totals.paying })} />
         <Stat label={t('admin.statPaid', 'Paid (list price)')} value={money(totals.paidCents, 'USD')} />
-        <Stat label={t('admin.statAiCost', 'AI cost')} value={aiCost(totals.aiCostMicros)} note={t('admin.statUsed', '{{n}} receipts', { n: totals.creditsUsed })} />
+        <Stat label={t('admin.statAiCost', 'AI cost')} value={aiCost(totals.aiCostMicros)} note={t('admin.statUsed', '{{n}} scans', { n: totals.creditsUsed })} />
         <Stat label={t('admin.statOutstanding', 'Credits left')} value={String(totals.outstandingCredits)} />
       </div>
 
@@ -222,7 +222,7 @@ function GiftDialog({ customer, pack, onClose }: { customer: AdminCustomer; pack
     >
       <div className="space-y-3 text-sm">
         <p>
-          {t('admin.giveBody', 'Give {{name}} a free {{price}} pack: {{credits}} receipt credits. They see it as free credits in Settings.', {
+          {t('admin.giveBody', 'Give {{name}} a free {{price}} pack: {{credits}} receipt scans. They see it as free credits in Settings.', {
             name: customer.name,
             price: pack.price,
             credits: pack.credits,

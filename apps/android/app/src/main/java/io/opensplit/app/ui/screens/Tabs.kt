@@ -429,7 +429,7 @@ fun AccountScreen(app: AppState) {
             text = {
                 Text(
                     "This cannot be undone. Settle up first. Your name, email, sign-in methods and settings are removed; shared expenses stay in your friends’ history as “Deleted user”." +
-                        if (left > 0) "\n\nYour $left unused receipt credits go with the account. They cannot be moved or refunded later." else "",
+                        if (left > 0) "\n\nYour $left unused receipt scans go with the account. They cannot be moved or refunded later." else "",
                 )
             },
             confirmButton = {
@@ -452,20 +452,20 @@ private fun CreditsPanel(app: AppState, ai: AiStatus?) {
     val context = LocalContext.current
     val store = app.credits
     Panel(
-        title = "Receipt credits",
-        footer = "OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit reads one receipt. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building OpenSplit in the open. Typing items is always free.",
+        title = "Receipt scans",
+        footer = "OpenSplit is free. The one thing that costs us real money is AI receipt sorting, so it runs on credits: one credit is one receipt scan. A top-up is paid once, with no subscription and no expiry. It pays our Claude bill so we can keep building OpenSplit in the open. Typing items is always free.",
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = Palette.Banana)
                 Text("${store.credits}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(if (store.credits == 1) "receipt left" else "receipts left", color = Palette.Muted)
+                Text(if (store.credits == 1) "receipt scan left" else "receipt scans left", color = Palette.Muted)
             }
             if (ai?.availability?.via == "own") {
                 Text("Receipt reading uses your own AI key, so no credits are used.", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BananaButton("Top up ${store.packCredits} receipts", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
+                BananaButton("Top up ${store.packCredits} receipt scans", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
                 Spacer(Modifier.size(12.dp))
                 Text(store.priceText, color = Palette.Muted)
             }

@@ -48,11 +48,11 @@ export function TermsPage() {
         <li>Do not use {brand.name} for anything illegal, to harass people, or to send spam invitations.</li>
         <li>You can delete your account at any time in Settings. Settle your balances first.</li>
       </ul>
-      <h2>Receipt credits</h2>
+      <h2>Receipt scans</h2>
       <ul>
-        <li>Everything is free except AI receipt reading, which uses receipt credits, your own AI key, or a server that offers it. Typing receipt items is always free.</li>
+        <li>Everything is free except AI receipt reading, which uses receipt scans, your own AI key, or a server that offers it. Typing receipt items is always free.</li>
         <li>Every account gets 3 free credits. After that, credits come in a one-time pack of 100 for $20 (or the local price your app store shows). There is no subscription and nothing renews.</li>
-        <li>One credit reads one receipt. Reading the same receipt again, and assigning its items by typing who had what, are free. A credit is used only when the reading works.</li>
+        <li>One credit is one receipt scan. Scanning the same receipt again, and assigning its items by typing who had what, are free. A credit is used only when the reading works.</li>
         <li>Credits do not expire while your account exists. They cannot be exchanged for money or moved to another account, and they go away if you delete your account.</li>
         <li>You can share your credits with a group. It is off until you turn it on, and you can turn it off at any time.</li>
         <li>Refunds for App Store and Google Play purchases are handled by Apple and Google under their rules. For web purchases, write to us. A refunded pack’s credits are removed.</li>
@@ -78,7 +78,7 @@ export function PrivacyPage() {
         <li><strong>Account:</strong> your name, email address, and how you sign in (an Apple or Google account id, or a passkey’s public key). We never store passwords.</li>
         <li><strong>What you enter:</strong> groups, friends, expenses, payments, comments, notes and receipt photos. People in a group or an expense with you can see them.</li>
         <li><strong>Settings:</strong> your currency, notification choices, and the payment app handles you choose to share with friends.</li>
-        <li><strong>Receipt credits:</strong> how many you have, and a record of each top-up and refund. Payment details stay with Apple, Google or Stripe; we never see your card.</li>
+        <li><strong>Receipt scans:</strong> how many you have, and a record of each top-up and refund. Payment details stay with Apple, Google or Stripe; we never see your card.</li>
         <li><strong>Technical data:</strong> sign-in sessions, push notification tokens, and short-lived server logs to keep the service working and safe.</li>
       </ul>
       <h2>Who else sees it</h2>
@@ -86,7 +86,7 @@ export function PrivacyPage() {
         <li><strong>Cloudflare</strong> hosts the service and stores the data.</li>
         <li><strong>Resend</strong> sends our emails (sign-in codes, invitations, reminders, summaries).</li>
         <li><strong>Apple and Google</strong> handle sign-in if you use them, push notifications, and app store purchases.</li>
-        <li><strong>Stripe</strong> handles receipt credit payments on the web.</li>
+        <li><strong>Stripe</strong> handles receipt scan payments on the web.</li>
         <li><strong>Anthropic or OpenAI</strong> receive a receipt photo when you ask the AI to read it, or the text you type when you ask it to assign items. We ask them not to keep it for training.</li>
         <li><strong>Frankfurter</strong> (European Central Bank rates) for currency conversion; it receives no personal data.</li>
       </ul>

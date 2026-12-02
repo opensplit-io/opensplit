@@ -40,7 +40,7 @@ export function useCheckoutReturn(): void {
         await refresh();
         toast.show(
           result.paid
-            ? t('credits.added', 'Thank you! 100 receipts added. Our Claude bill thanks you too.')
+            ? t('credits.added', 'Thank you! 100 receipt scans added. Our Claude bill thanks you too.')
             : t('credits.pending', 'Thank you! Your credits arrive as soon as the payment is confirmed.'),
         );
       })

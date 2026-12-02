@@ -215,9 +215,9 @@ struct GroupSettingsSection: View {
         // Shown to anyone with credits, and to anyone already sharing (so they can turn it off).
         if let sharing, sharing || myCredits > 0 {
             Section {
-                Toggle("Share my receipt credits", isOn: Binding(get: { sharing }, set: { on in Task { await share(on) } }))
+                Toggle("Share my receipt scans", isOn: Binding(get: { sharing }, set: { on in Task { await share(on) } }))
             } footer: {
-                Text("When someone here is out of credits, their receipt scans use yours. One credit per receipt. You have \(myCredits).")
+                Text("When someone here is out of credits, their receipt scans use yours. One scan per receipt. You have \(myCredits).")
             }
         }
         Section {

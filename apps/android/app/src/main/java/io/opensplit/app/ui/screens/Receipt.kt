@@ -306,8 +306,8 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                     Text(
                         when {
                             busy == "scan" -> "Reading the receipt… this takes a few seconds."
-                            aiOn && ai?.availability?.via == "shared" -> "Someone in this group shares their receipt credits with you. Take a photo and the items fill in by themselves."
-                            aiOn && ai?.availability?.via == "operator" -> "Take a photo and the items fill in by themselves. Uses 1 of your ${ai?.credits ?: 0} receipt credits."
+                            aiOn && ai?.availability?.via == "shared" -> "Someone in this group shares their receipt scans with you. Take a photo and the items fill in by themselves."
+                            aiOn && ai?.availability?.via == "operator" -> "Take a photo and the items fill in by themselves. Uses 1 of your ${ai?.credits ?: 0} receipt scans."
                             aiOn -> "Take a photo and the items fill in by themselves."
                             else -> "Type the items, then everyone taps what they had."
                         },
