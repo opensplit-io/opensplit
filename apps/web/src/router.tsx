@@ -18,6 +18,7 @@ const AllExpensesPage = lazyRouteComponent(() => import('./pages/all-expenses'),
 const ChartsPage = lazyRouteComponent(() => import('./pages/charts'), 'ChartsPage');
 const ReceiptPage = lazyRouteComponent(() => import('./pages/receipt'), 'ReceiptPage');
 const SettingsPage = lazyRouteComponent(() => import('./pages/settings'), 'SettingsPage');
+const AdminPage = lazyRouteComponent(() => import('./pages/admin'), 'AdminPage');
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFoundPage });
 
@@ -40,13 +41,15 @@ const all = createRoute({ getParentRoute: () => app, path: '/expenses', componen
 const settings = createRoute({ getParentRoute: () => app, path: '/settings', component: SettingsPage });
 const charts = createRoute({ getParentRoute: () => app, path: '/charts', component: ChartsPage });
 const receipt = createRoute({ getParentRoute: () => app, path: '/receipts/$receiptId', component: ReceiptPage });
+// Operator only: the page shows "not found" to anyone who is not an admin.
+const adminPage = createRoute({ getParentRoute: () => app, path: '/admin', component: AdminPage });
 
 const routeTree = rootRoute.addChildren([
   signIn,
   invite,
   terms,
   privacy,
-  app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, receipt, settings]),
+  app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, receipt, settings, adminPage]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });

@@ -7,6 +7,8 @@ import { brand } from '@opensplit/brand';
 export const PACK_CREDITS = 100;
 /** The price shown before a store tells the app its own (local) price. */
 export const PACK_PRICE_LABEL = '$20';
+/** The same list price in US cents (admin totals; stores may charge a local price). */
+export const PACK_PRICE_CENTS = 2000;
 /** Free receipts for every new account, to try AI reading. */
 export const WELCOME_CREDITS = 3;
 

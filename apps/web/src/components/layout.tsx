@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Settings,
+  Shield,
   User,
   Users,
   WifiOff,
@@ -113,7 +114,8 @@ export function AppLayout() {
               {t('outbox.waiting', '{{n}} waiting to sync: {{names}}', { n: waiting.length, names: waiting.map((w) => w.label).join(', ').slice(0, 80) })}
             </div>
           )}
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">
+          {/* The admin table needs more room than the rest of the app. */}
+          <main className={cx('mx-auto w-full flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12', pathname.startsWith('/admin') ? 'max-w-6xl' : 'max-w-3xl')}>
             <Outlet />
           </main>
         </div>
@@ -297,6 +299,12 @@ function ProfileMenu() {
             <Settings className="size-4" />
             {t('nav.settings', 'Settings')}
           </Link>
+          {me.isAdmin && (
+            <Link role="menuitem" to="/admin" className={item} onClick={() => setOpen(false)}>
+              <Shield className="size-4" />
+              {t('nav.admin', 'Admin')}
+            </Link>
+          )}
           <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
           <button type="button" role="menuitem" className={cx(item, 'text-red-600 dark:text-red-400')} disabled={signingOut} onClick={() => void signOut()}>
             <LogOut className="size-4" />

@@ -76,4 +76,13 @@ export interface Env {
   GOOGLE_PLAY_RTDN_TOKEN?: string;
   /** Local dev and tests only: one extra trusted root for App Store JWS (Xcode StoreKit testing). */
   APPLE_EXTRA_ROOT_CA_B64?: string;
+
+  // ---------------------------------------------------------------- admin
+  /**
+   * Comma-separated emails of the operators who may open the admin panel
+   * (/admin: every customer's credits, and free packs). A secret, so it is
+   * not in the public repo: `wrangler secret put ADMIN_EMAILS`, and locally
+   * apps/api/.dev.vars. Unset means nobody is an admin.
+   */
+  ADMIN_EMAILS?: string;
 }

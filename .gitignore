@@ -51,3 +51,6 @@ apps/ios/.signing/
 
 # Secrets, including the Bridge API key
 apps/ios/.signing/widget.mobileprovision.b64
+
+# Secrets, including the Bridge API key
+apps/ios/.signing/asc.env

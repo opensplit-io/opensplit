@@ -37,3 +37,7 @@ TURNSTILE_SECRET=
 # GOOGLE_PLAY_RTDN_TOKEN=
 # Xcode StoreKit testing: base64 DER of Xcode's StoreKit certificate (local dev only).
 # APPLE_EXTRA_ROOT_CA_B64=
+
+# The admin panel (/admin): comma-separated emails of verified accounts that
+# may see every customer's credits and give free packs. Empty = nobody.
+# ADMIN_EMAILS=you@example.com

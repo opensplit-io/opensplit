@@ -60,6 +60,7 @@ pnpm exec wrangler secret put AI_KEY_SECRET --env production
 pnpm exec wrangler secret put TURNSTILE_SECRET --env production
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env production
 pnpm exec wrangler secret put APPLE_PRIVATE_KEY --env production
+pnpm exec wrangler secret put ADMIN_EMAILS --env production
 ```
 
 | Secret | What it is |
@@ -70,6 +71,7 @@ pnpm exec wrangler secret put APPLE_PRIVATE_KEY --env production
 | `GOOGLE_CLIENT_SECRET` | Google OAuth web client secret. Optional. |
 | `APPLE_PRIVATE_KEY` | The `.p8` Sign in with Apple key, as text. Optional. |
 | `AI_API_KEY` | Your Anthropic (or OpenAI-compatible) key for receipt reading. Optional. |
+| `ADMIN_EMAILS` | Comma-separated emails of the people who may open the admin panel (`/admin`: every customer's credits, and free packs). Their accounts need a verified email. Optional; empty means nobody. See [billing.md](billing.md#admin-panel). |
 
 `wrangler.jsonc` lists the required ones under `secrets.required`, so a deploy
 without them stops with a clear message.

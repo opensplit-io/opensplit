@@ -53,6 +53,7 @@ twice, or a purchase the app reports again, never counts twice:
 | A pack bought | `purchase:<store>:<id>` | +100 |
 | That pack refunded | `refund:<store>:<id>` | −100 (the balance can go below zero) |
 | A receipt read with credits | `receipt:<receiptId>` | −1, charged to the scanner or a sharer |
+| A free pack from the admin panel | `grant:admin:<requestId>` | +100, `source: manual`, `external_id: admin:<adminUserId>` |
 
 `resolveAi()` (`apps/api/src/ai/access.ts`) decides who pays: own key, then
 an open server, then a receipt that was already paid for, then the scanner's
@@ -79,6 +80,30 @@ Safety:
 - A pack that was paid for but never reached the server is sent again: iOS
   keeps the transaction unfinished, and Android keeps the purchase unconsumed,
   until the server has it.
+
+## Admin panel
+
+`/admin` in the web app lists every customer (not placeholders, not deleted
+accounts) with their top-ups, refunds, what they paid at the $20 list price,
+free packs, receipts used, the AI cost charged to them (`ai_usage.cost_micros`)
+and the credits they have left. Every column sorts, and a search box filters by
+name or email. **Give pack** adds a free 100-credit pack; the person sees it as
+"Free credits" in Settings.
+
+Only verified accounts whose email is in `ADMIN_EMAILS` (comma-separated) can
+open it. Anyone else gets a "not found" page, and the API
+(`GET /api/admin/customers`, `POST /api/admin/customers/:userId/free-pack`)
+answers 404. The list of emails is a secret, so it stays out of the public
+repository:
+
+```sh
+cd apps/api
+pnpm exec wrangler secret put ADMIN_EMAILS --env production
+pnpm exec wrangler secret put ADMIN_EMAILS --env staging
+```
+
+Locally, put `ADMIN_EMAILS=you@example.com` in `apps/api/.dev.vars` and restart
+the dev server. The admin entry then shows in the profile menu.
 
 ## To launch: App Store
 

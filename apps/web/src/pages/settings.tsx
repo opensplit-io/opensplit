@@ -75,7 +75,7 @@ function CreditsSection() {
   };
 
   const pack = data?.pack ?? { credits: 100, price: '$20' };
-  const purchases = (data?.history ?? []).filter((h) => h.reason === 'purchase' || h.reason === 'refund');
+  const purchases = (data?.history ?? []).filter((h) => h.reason === 'purchase' || h.reason === 'refund' || h.reason === 'grant');
   return (
     <Section
       title={t('settings.credits', 'Receipt credits')}
@@ -115,8 +115,12 @@ function CreditsSection() {
               {purchases.map((p) => (
                 <li key={`${p.createdAt}-${p.delta}`} className="flex justify-between py-1.5">
                   <span>
-                    {p.reason === 'refund' ? t('settings.creditsRefund', 'Refund') : t('settings.creditsPurchase', 'Top-up')}
-                    {p.source ? ` · ${STORE_NAMES[p.source] ?? p.source}` : ''} · {new Date(p.createdAt).toLocaleDateString()}
+                    {p.reason === 'refund'
+                      ? t('settings.creditsRefund', 'Refund')
+                      : p.reason === 'grant'
+                        ? t('settings.creditsFree', 'Free credits')
+                        : t('settings.creditsPurchase', 'Top-up')}
+                    {p.source && p.reason !== 'grant' ? ` · ${STORE_NAMES[p.source] ?? p.source}` : ''} · {new Date(p.createdAt).toLocaleDateString()}
                   </span>
                   <span className="tabular-nums">{p.delta > 0 ? `+${p.delta}` : p.delta}</span>
                 </li>

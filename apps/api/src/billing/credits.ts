@@ -88,6 +88,22 @@ export async function grantCredits(db: Db, userId: string, credits: number): Pro
   await addRow(db, { userId, delta: credits, reason: 'grant', key: `grant:${newId()}`, source: 'manual' });
 }
 
+/**
+ * An operator gives someone a free pack (the same size as a $20 pack), from
+ * the admin panel. `requestId` comes from the browser, so a double click or a
+ * retry counts once. Returns false when this request was already counted.
+ */
+export async function grantFreePack(db: Db, input: { userId: string; adminId: string; requestId: string }): Promise<boolean> {
+  return addRow(db, {
+    userId: input.userId,
+    delta: PACK_CREDITS,
+    reason: 'grant',
+    key: `grant:admin:${input.requestId}`,
+    source: 'manual',
+    externalId: `admin:${input.adminId}`,
+  });
+}
+
 /** Who paid for this receipt's AI, if anyone has yet. */
 export async function receiptPayer(db: Db, receiptId: string): Promise<string | null> {
   const row = await db

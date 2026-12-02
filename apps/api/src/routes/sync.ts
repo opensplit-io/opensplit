@@ -8,6 +8,7 @@ import type { AppEnv } from '../app-env';
 import { cleanName, loadUser, publicMe } from '../auth/users';
 import * as schema from '../db/schema';
 import { requireGroupMember } from '../lib/access';
+import { isAdmin } from '../lib/admin';
 import { chunks } from '../lib/batch';
 import type { Db } from '../lib/db';
 import { ensureRates, getRate } from '../lib/fx';
@@ -26,7 +27,11 @@ import { clampInt, currencySchema, jsonBody } from '../lib/validate';
 export const me = new Hono<AppEnv>();
 me.use('*', requireUser);
 
-me.get('/', async (c) => c.json(publicMe(await loadUser(c.var.db, currentUserId(c)))));
+me.get('/', async (c) => {
+  const user = await loadUser(c.var.db, currentUserId(c));
+  // isAdmin only shows or hides the web admin panel; the admin API checks again.
+  return c.json({ ...publicMe(user), isAdmin: isAdmin(c.env, user) });
+});
 
 /**
  * Delete my account (the App Store requires this in every app that makes
@@ -113,7 +118,8 @@ me.patch('/', async (c) => {
     })
     .where(eq(schema.users.id, id))
     .run();
-  return c.json(publicMe(await loadUser(c.var.db, id)));
+  const user = await loadUser(c.var.db, id);
+  return c.json({ ...publicMe(user), isAdmin: isAdmin(c.env, user) });
 });
 
 me.get('/notifications', async (c) => c.json({ prefs: await prefsOf(c.var.db, currentUserId(c)) }));

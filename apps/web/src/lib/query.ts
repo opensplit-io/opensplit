@@ -2,6 +2,7 @@ import { QueryClient, useQuery } from '@tanstack/react-query';
 import { api, ApiError } from './api';
 import type {
   ActivityItem,
+  AdminCustomers,
   AiStatus,
   Balances,
   Receipt,
@@ -121,6 +122,10 @@ export const useAiStatus = (groupId: string | null) =>
 
 /** Receipt credits: the balance, purchase history, and whether web checkout is available. */
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: () => api<Billing>('/api/billing') });
+
+/** Admin panel: every customer with their credits. Only admins get an answer (others: 404). */
+export const useAdminCustomers = (enabled: boolean) =>
+  useQuery({ queryKey: ['admin', 'customers'], queryFn: () => api<AdminCustomers>('/api/admin/customers'), enabled });
 
 export const useActivity = () =>
   useQuery({

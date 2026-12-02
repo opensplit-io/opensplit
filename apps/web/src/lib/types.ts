@@ -24,6 +24,8 @@ export interface Me {
   locale: string;
   emailRecoveryDisabled: boolean;
   paymentHandles: PaymentHandles;
+  /** On the operator's ADMIN_EMAILS list: shows the admin panel. The admin API checks again. */
+  isAdmin?: boolean;
 }
 
 export interface Transfer {
@@ -178,6 +180,36 @@ export interface Billing {
   products: { apple: string; play: string };
   stripe: { available: boolean };
   play: { available: boolean };
+}
+
+/** One customer in the admin panel. Credits are receipts; money is US cents or millionths of a dollar. */
+export interface AdminCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  createdAt: number;
+  /** Packs bought, and packs refunded. */
+  topUps: number;
+  refunds: number;
+  /** (topUps - refunds) x the $20 list price, in cents. */
+  paidCents: number;
+  topUpCredits: number;
+  /** Free packs from the admin panel, and all free credits (packs and dev grants). */
+  freePacks: number;
+  freeCredits: number;
+  /** Receipts charged to this person's credits. */
+  creditsUsed: number;
+  aiCalls: number;
+  /** What the operator's AI calls charged to this person cost, in millionths of a dollar. */
+  aiCostMicros: number;
+  balance: number;
+  lastTopUpAt: number | null;
+}
+
+export interface AdminCustomers {
+  customers: AdminCustomer[];
+  totals: { customers: number; paying: number; paidCents: number; aiCostMicros: number; creditsUsed: number; outstandingCredits: number };
+  pack: Pack;
 }
 
 export interface Balances {
