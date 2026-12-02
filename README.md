@@ -4,22 +4,28 @@
 
 OpenSplit is a free, open-source app for sharing bills with friends, housemates, partners and travel groups. It does everything Splitwise does — including every Splitwise Pro feature — with **no daily expense limit, no ads and no paywall**.
 
-Coming to [opensplit.io](https://opensplit.io). The product name, colors and app identifiers live in one file: [`packages/brand/brand.json`](packages/brand/brand.json).
+Live at [opensplit.io](https://opensplit.io). The product name, colors and app identifiers live in one file: [`packages/brand/brand.json`](packages/brand/brand.json).
 
 ## Status
 
-Not launched yet. The web app and API work end to end locally. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
+The web app is live at [opensplit.io](https://opensplit.io). The iOS and Android apps are built but not in the stores yet. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
 | M0 | Repo setup, accounts, Splitwise feature walk-through | done |
 | M1 | Money math core, API, sign-in | done |
 | M2 | Web app (all free Splitwise features) | done |
-| M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done (receipt model eval still to run) |
-| M4 | Cloudflare deploy config, CI, self-hosting docs | done, not deployed |
-| M5 | Native iOS app (SwiftUI) | built and unit-tested; to be checked by hand on a phone |
-| M6 | Receipt credits (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; no store is set up yet ([docs/billing.md](docs/billing.md)) |
-| M7 | Native Android app (Jetpack Compose) | built and tested in the emulator |
+| M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done |
+| M4 | Cloudflare deploy config, CI, self-hosting docs | done |
+| M5 | Native iOS app (SwiftUI) | done |
+| M6 | Receipt credits (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; store products not set up yet ([docs/billing.md](docs/billing.md)) |
+| M7 | Native Android app (Jetpack Compose) | done |
+
+Still to do:
+
+- Set up the receipt-credit products in the App Store, Google Play and Stripe ([docs/billing.md](docs/billing.md)).
+- Publish the iOS and Android apps.
+- Measure receipt reading on real receipts (accuracy and cost per receipt).
 
 ## Features
 
