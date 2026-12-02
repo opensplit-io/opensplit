@@ -136,7 +136,12 @@
         "AI_PROVIDER": "anthropic",
         "AI_BASE_URL": "https://router.bridgedesktop.com/v1",
         "AI_MODEL": "anthropic/claude-sonnet-5.5",
-        "AI_RETRY_MODEL": "anthropic/claude-opus-5.5"
+        "AI_RETRY_MODEL": "anthropic/claude-opus-5.5",
+        // The receipt pack in live Stripe: "100 receipt credits", $20.00 one-time
+        // (lookup key opensplit_receipts_100). Not a secret. STRIPE_SECRET_KEY and
+        // STRIPE_WEBHOOK_SECRET are secrets; the webhook is
+        // https://opensplit.io/api/billing/stripe/webhook.
+        "STRIPE_PRICE_ID": "price_1Ui1zwA3hFrFL6y9hiQGfJYm"
       },
       "secrets": {
         // APPLE_PRIVATE_KEY (token revocation on account deletion) and
