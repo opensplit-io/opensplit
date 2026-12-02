@@ -68,7 +68,6 @@ jobs:
   ios:
     name: iOS money core
     runs-on: macos-15
-    if: ${{ hashFiles('apps/ios/MoneyCore/Package.swift') != '' }}
     steps:
       - uses: actions/checkout@v5
       - name: Swift tests (shared test vectors)
