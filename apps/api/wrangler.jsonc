@@ -52,7 +52,10 @@
     "APPLE_BUNDLE_ID": "io.opensplit.app",
     "APPLE_KEY_ID": "PV8Z5XV7B4",
     "GOOGLE_CLIENT_ID": "920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com",
-    "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com"
+    "GOOGLE_IOS_CLIENT_ID": "920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com",
+    // The receipt pack ($20, one-time) in the Stripe test-mode sandbox. Not a
+    // secret. The test key comes from the repo's .env (apps/web/vite.config.ts).
+    "STRIPE_PRICE_ID": "price_1Ui1gXAh9EMoygQyTMQ0OTed"
   },
   // Secrets are never in this file. Locally they go in the gitignored
   // apps/api/.dev.vars (see .dev.vars.example); deployed, `wrangler secret put`.

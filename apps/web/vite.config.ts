@@ -21,8 +21,16 @@ export default defineConfig(({ command, mode }) => {
   // Local dev only: the Bridge router key in the repo's gitignored .env reads
   // receipts (the API's dev fallback, see apps/api/src/ai/access.ts). It is
   // passed in memory and never written to a file; a build never sees it.
-  const local = command === 'serve' ? loadEnv(mode, repoRoot, 'BRIDGE_') : {};
-  const devVars = local.BRIDGE_API_KEY ? { BRIDGE_API_KEY: local.BRIDGE_API_KEY, ...(local.BRIDGE_BASE_URL ? { BRIDGE_BASE_URL: local.BRIDGE_BASE_URL } : {}) } : null;
+  const local = command === 'serve' ? loadEnv(mode, repoRoot, ['BRIDGE_', 'STRIPE_']) : {};
+  // A Stripe test-mode key (sk_test_…) from the same .env lets the local server
+  // sell the receipt pack with test cards. A live key is never used locally.
+  const stripeKey = local.STRIPE_SK?.startsWith('sk_test_') ? local.STRIPE_SK : undefined;
+  const vars: Record<string, string> = {
+    ...(local.BRIDGE_API_KEY ? { BRIDGE_API_KEY: local.BRIDGE_API_KEY } : {}),
+    ...(local.BRIDGE_API_KEY && local.BRIDGE_BASE_URL ? { BRIDGE_BASE_URL: local.BRIDGE_BASE_URL } : {}),
+    ...(stripeKey ? { STRIPE_SECRET_KEY: stripeKey } : {}),
+  };
+  const devVars = Object.keys(vars).length ? vars : null;
 
   return {
   plugins: [

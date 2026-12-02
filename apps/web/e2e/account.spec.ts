@@ -13,11 +13,17 @@ test('terms and privacy are public pages', async ({ page }) => {
 test('receipt credits show in settings, and sharing them with a group is opt-in', async ({ page }) => {
   await demoSignIn(page, unique('Pia'));
   await page.goto('/settings');
-  // Everyone starts with 3 free credits. No store is set up locally: the page says where to top up.
+  // Everyone starts with 3 free credits.
   await expect(page.getByRole('heading', { name: 'Receipt credits' })).toBeVisible();
   await expect(page.getByTestId('credit-balance')).toHaveText('3');
   await expect(page.getByText('pays our Claude bill')).toBeVisible();
-  await expect(page.getByText('Top up in the OpenSplit iPhone or Android app.')).toBeVisible();
+  // With a Stripe test key in the repo's .env the page sells the pack; without one it says where to top up.
+  const billing = (await (await page.request.get('/api/billing')).json()) as { stripe: { available: boolean } };
+  if (billing.stripe.available) {
+    await expect(page.getByRole('button', { name: 'Top up: 100 for $20' })).toBeVisible();
+  } else {
+    await expect(page.getByText('Top up in the OpenSplit iPhone or Android app.')).toBeVisible();
+  }
   await expect(page.getByText(/\bPro\b/)).toHaveCount(0);
 
   // Dev-only: add credits by hand.
