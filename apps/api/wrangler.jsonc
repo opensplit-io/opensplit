@@ -141,7 +141,12 @@
         // (lookup key opensplit_receipts_100). Not a secret. STRIPE_SECRET_KEY and
         // STRIPE_WEBHOOK_SECRET are secrets; the webhook is
         // https://opensplit.io/api/billing/stripe/webhook.
-        "STRIPE_PRICE_ID": "price_1Ui1zwA3hFrFL6y9hiQGfJYm"
+        "STRIPE_PRICE_ID": "price_1Ui1zwA3hFrFL6y9hiQGfJYm",
+        // SHA-256 of the Android app's signing certificates, for
+        // /.well-known/assetlinks.json and passkeys made in the app. Not secret.
+        // Google Play app signing (classic, and the Android 17+ hybrid keys),
+        // then the upload key (builds installed straight from this repo).
+        "ANDROID_CERT_SHA256": "67:25:70:09:1C:47:03:77:D6:BE:7F:6B:9B:CB:3F:B5:E8:7E:07:92:0F:00:BF:DE:3C:3C:0E:17:19:E7:6F:A2,81:8D:D5:41:A6:A7:E4:BA:46:91:C6:AB:42:5F:9E:14:F3:80:B9:F9:9B:0B:9E:C6:9A:2D:D1:AD:CF:D2:53:9E,5D:4A:22:1D:30:26:4B:F8:5A:FF:C8:AD:B5:BC:1C:BD:AB:CA:96:FF:57:F3:9A:5B:A5:2C:03:E2:EE:95:5E:F2,CF:12:AF:D9:AE:76:52:1B:71:DC:80:E5:92:EC:EE:0B:96:ED:C2:A0:91:5E:06:18:DC:E5:51:57:0A:74:3B:0C"
       },
       "secrets": {
         // APPLE_PRIVATE_KEY (token revocation on account deletion) and
