@@ -82,7 +82,12 @@ final class AppState {
 
     private func afterSignIn() {
         live?.stop()
-        live = LiveUpdates { [weak self] in Task { @MainActor in await self?.refresh() } }
+        live = LiveUpdates { [weak self] in
+            Task { @MainActor in
+                await self?.refresh()
+                await self?.credits.load()
+            }
+        }
         live?.start()
         credits.start()
         PushRegistration.requestAndRegister()

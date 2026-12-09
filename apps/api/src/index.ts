@@ -87,6 +87,11 @@ app.onError((error, c) => {
     // Rate limits say how long to wait, so the apps can count down.
     const retryAfter = (error.cause as { retryAfter?: unknown } | undefined)?.retryAfter;
     if (typeof retryAfter === 'number') c.header('Retry-After', String(retryAfter));
+    // Purchases are rare and costly to lose: log every refused one (the code
+    // only, no payload), so Workers Logs show why a store purchase failed.
+    if (new URL(c.req.url).pathname.startsWith('/api/billing/')) {
+      console.warn(JSON.stringify({ billingError: error.message || 'error', status: error.status, path: new URL(c.req.url).pathname }));
+    }
     return c.json({ error: error.message || 'error' }, error.status);
   }
   // Money math refused the input (a split that does not add up, a bad amount):

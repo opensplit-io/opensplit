@@ -11,7 +11,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/.well-known/*"]
   },
-  "observability": { "enabled": true },
+  // Workers Logs: every request and console line, kept 7 days. Read them in the
+  // dashboard or with the OpenSplit API token (Workers Observability).
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": true } },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
   // Daily jobs (src/jobs/index.ts): exchange rates, recurring expenses, digests,
   // and on the 1st the monthly summary.

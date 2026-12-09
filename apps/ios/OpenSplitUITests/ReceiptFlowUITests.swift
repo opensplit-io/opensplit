@@ -125,6 +125,32 @@ final class ReceiptFlowUITests: XCTestCase {
         shot("receipt-credits")
     }
 
+    /// Tapping "Top up" opens the App Store purchase sheet (local StoreKit
+    /// configuration). App Review hit a hang here on an iPad, where this
+    /// iPhone app runs in compatibility mode: run this on an iPad simulator too.
+    func testTopUpOpensPurchaseSheet() throws {
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) { demo.tap() }
+        let account = app.tabBars.buttons["Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        account.tap()
+        let topUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Top up'")).firstMatch
+        for _ in 0..<8 where !topUp.exists || !topUp.isHittable { app.swipeUp() }
+        XCTAssertTrue(topUp.waitForExistence(timeout: 10), "top-up button")
+        // The local StoreKit price shows once the product loaded.
+        XCTAssertTrue(app.staticTexts["$19.99"].exists || app.staticTexts["$20.00"].waitForExistence(timeout: 10), "App Store price")
+        topUp.tap()
+        // StoreKit now shows its own system sheet (or, with no Apple Account on
+        // the simulator, "Sign in to Apple Account"). XCUITest cannot read that
+        // system sheet, so check the app handed over: no error text, and the
+        // top-up button is covered by the sheet. The screenshot shows the sheet.
+        Thread.sleep(forTimeInterval: 4)
+        shot("purchase-sheet")
+        let failure = NSPredicate(format: "label CONTAINS[c] 'not available' OR label CONTAINS[c] 'offline' OR label CONTAINS[c] 'went wrong'")
+        XCTAssertFalse(app.staticTexts.matching(failure).firstMatch.exists, "no purchase error")
+        XCTAssertFalse(topUp.isHittable, "the App Store sheet covers the app")
+    }
+
     /// "Settle up" and "Split a receipt" sit side by side at the same size.
     func testGroupHeaderButtonsMatch() throws {
         let demo = app.buttons["Demo sign-in"]

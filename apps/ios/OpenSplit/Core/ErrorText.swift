@@ -5,6 +5,11 @@ import Foundation
 enum ErrorText {
     private static let messages: [String: String] = [
         "offline": "You seem to be offline. Check your connection and try again.",
+        "purchase_other_account": "This purchase belongs to another OpenSplit account.",
+        "bad_signature": "The purchase could not be checked.",
+        "unknown_product": "That is not an OpenSplit purchase.",
+        "wrong_app": "That is not an OpenSplit purchase.",
+        "wrong_environment": "That purchase was made in a test store.",
         "unauthorized": "Please sign in again.",
         "not_found": "That no longer exists, or you do not have access to it.",
         "bad_request": "Something in the form is not right.",

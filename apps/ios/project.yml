@@ -160,3 +160,4 @@ schemes:
     test:
       config: Debug
       targets: [OpenSplitUITests]
+      storeKitConfiguration: OpenSplit/OpenSplit.storekit

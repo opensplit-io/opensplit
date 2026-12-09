@@ -264,6 +264,7 @@ struct ActivityRow: View {
 /// No subscription. Everything else is free.
 struct CreditsSection: View {
     @Environment(AppState.self) private var app
+    @Environment(\.purchase) private var purchase
     let ai: AiStatus?
 
     var body: some View {
@@ -278,7 +279,7 @@ struct CreditsSection: View {
                 Text("Receipt reading uses your own AI key, so no credits are used.").foregroundStyle(.secondary)
             }
             Button {
-                Task { await store.buy() }
+                Task { await store.buy(using: purchase) }
             } label: {
                 HStack {
                     Label("Top up \(store.packCredits) receipt scans", systemImage: "plus.circle.fill")

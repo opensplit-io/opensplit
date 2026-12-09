@@ -13,6 +13,7 @@ import { APPLE_PACK_PRODUCT, PACK_CREDITS, PACK_PRICE_LABEL, PLAY_PACK_PRODUCT }
 import { createCheckout, getCheckoutSession, stripeConfigured, verifyStripeSignature, type StripeCharge, type StripeCheckoutSession } from '../billing/stripe';
 import * as schema from '../db/schema';
 import { appOrigin } from '../lib/origin';
+import { notify } from '../lib/records';
 import { currentUserId, requireUser } from '../lib/session';
 import { jsonBody, safeRedirectPath } from '../lib/validate';
 
@@ -79,6 +80,9 @@ async function applyAppleTransaction(c: Context<AppEnv>, tx: AppleTransaction, f
     return userId;
   }
   await grantPurchase(db, { userId, source: 'app_store', externalId: tx.transactionId, environment: appleEnvironment(tx) });
+  // The app's live socket refreshes the credit count, so a purchase that arrives
+  // by App Store notification shows up at once.
+  notify(c, [userId]);
   return userId;
 }
 
