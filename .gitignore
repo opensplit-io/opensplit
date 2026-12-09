@@ -39,6 +39,8 @@ xcuserdata/
 apps/android/.gradle/
 apps/android/build/
 apps/android/local.properties
+# The Play upload key and its passwords. Never commit; keep a backup.
+apps/android/.signing/
 
 # OS / editor
 .DS_Store

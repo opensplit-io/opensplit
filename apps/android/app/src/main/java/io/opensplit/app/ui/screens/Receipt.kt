@@ -2,6 +2,7 @@ package io.opensplit.app.ui.screens
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.speech.RecognizerIntent
@@ -41,11 +42,13 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,6 +115,10 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
+/** Remembered once the person allows AI reading (the same rule as iOS). */
+private const val AI_CONSENT_KEY = "aiShareConsent"
+private const val AI_CONSENT_TEXT = "To read a receipt, OpenSplit sends the photo to Anthropic, an AI company. When you say who had what, your words and the names of the people on the receipt go too. It is used only to sort this receipt. See the Privacy Policy at opensplit.io/privacy."
+
 /** A nod to the Japan trip. The names must match the people on the receipt. */
 private const val WORDS_PLACEHOLDER = "e.g. Sara had oolong tea, Ray had oil noodles, Kevin had a beer, Chad had the hot potato, Dan had a yuzu cocktail"
 
@@ -168,7 +175,16 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
         }
     }
 
-    fun scan() = run("scan", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/scan") }, { app.show("Receipt read. Check the items.") })
+    // Google Play's user data policy (and App Review 5.1.2(i) on iOS): ask before
+    // anything goes to the AI. "Allow" is remembered; "Not now" sends nothing.
+    val consentPrefs = remember { context.getSharedPreferences("ai", Context.MODE_PRIVATE) }
+    var pendingAI by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun withConsent(action: () -> Unit) {
+        if (consentPrefs.getBoolean(AI_CONSENT_KEY, false)) action() else pendingAI = action
+    }
+
+    fun sendScan() = run("scan", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/scan") }, { app.show("Receipt read. Check the items.") })
+    fun scan() = withConsent { sendScan() }
 
     fun upload(bitmap: Bitmap) {
         busy = "upload"
@@ -250,6 +266,23 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                 put("weight", next)
             })
         })
+    }
+
+    pendingAI?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingAI = null },
+            title = { Text("Let AI read your receipts?") },
+            text = { Text(AI_CONSENT_TEXT) },
+            confirmButton = {
+                TextButton(onClick = {
+                    consentPrefs.edit().putBoolean(AI_CONSENT_KEY, true).apply()
+                    pendingAI = null
+                    action()
+                }) { Text("Allow", color = Palette.Banana) }
+            },
+            dismissButton = { TextButton(onClick = { pendingAI = null }) { Text("Not now", color = Palette.Muted) } },
+            containerColor = Palette.CardHigh,
+        )
     }
 
     val r = receipt
@@ -455,8 +488,10 @@ fun ReceiptSheet(app: AppState, receiptId: String, onClose: () -> Unit) {
                         Hairline()
                         ListRow(
                             onClick = if (words.trim().length >= 3 && busy == null) ({
-                                val text = words.trim()
-                                run("assign", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/assign", buildJsonObject { put("text", text) }) }, { wordsField = TextFieldValue("") })
+                                withConsent {
+                                    val text = words.trim()
+                                    run("assign", { Api.send<Receipt>("POST", "/api/receipts/$receiptId/assign", buildJsonObject { put("text", text) }) }, { wordsField = TextFieldValue("") })
+                                }
                             }) else null,
                             leading = { Icon(Icons.Rounded.AutoAwesome, null, tint = Palette.Banana) },
                         ) { RowTitle("Assign", color = if (words.trim().length >= 3) Palette.Banana else Palette.Muted) }

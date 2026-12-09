@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -6,6 +8,19 @@ plugins {
 
 /** The server the debug build talks to. The emulator reaches the Mac's dev server at 10.0.2.2. */
 val debugApiBase: String = providers.gradleProperty("apiBase").getOrElse("http://10.0.2.2:5173")
+
+/** Play needs a new version code for every upload: `./gradlew bundleRelease -PversionCode=2`. */
+val playVersionCode: Int = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
+
+/**
+ * The Play upload key, kept out of git in apps/android/.signing/ (upload.jks and
+ * upload.properties with storeFile, storePassword, keyAlias, keyPassword).
+ * Without it, release builds are unsigned; debug builds are unaffected.
+ */
+val uploadKey = Properties().apply {
+    val file = rootProject.file(".signing/upload.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
 
 android {
     namespace = "io.opensplit.app"
@@ -17,8 +32,8 @@ android {
         applicationId = "io.opensplit.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = playVersionCode
+        versionName = "1.0"
         // Google sign-in on Android: the ID token's audience is the web client
         // (Credential Manager), so the server accepts it next to the iOS client.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"920728169040-la2geutib2t1049p9cdk4509bo0l527s.apps.googleusercontent.com\"")
@@ -26,11 +41,23 @@ android {
         buildConfigField("String", "REPOSITORY_URL", "\"https://github.com/opensplit-io/opensplit\"")
     }
 
+    signingConfigs {
+        if (uploadKey.isNotEmpty()) {
+            create("upload") {
+                storeFile = rootProject.file(".signing/" + uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE", "\"$debugApiBase\"")
         }
         release {
+            if (uploadKey.isNotEmpty()) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
