@@ -73,12 +73,14 @@ object Auth {
 
     /** What a checked email code gives back: the passkey to create, and for whom. */
     class VerifiedCode(
-        /** "new", "claim" (a friend added this email first) or "recovery". */
+        /** "new", "claim" (a friend added this email first), "recovery", or "signedIn" (the App Review login). */
         val mode: String,
         /** A claimed placeholder's current name, to prefill the name step. */
         val suggestedName: String?,
-        internal val challengeId: String,
-        internal val options: JsonObject,
+        internal val challengeId: String?,
+        internal val options: JsonObject?,
+        /** The App Review login's session: it signs in at the code step, with no passkey. */
+        val session: SessionResponse? = null,
     ) {
         val needsName: Boolean get() = mode != "recovery"
     }
@@ -91,9 +93,14 @@ object Auth {
         val start: JsonObject = Api.send("POST", "/api/auth/email/verify", buildJsonObject {
             put("email", email)
             put("code", code)
+            put("session", "bearer")
         })
+        val mode = start["mode"]?.jsonPrimitive?.content ?: "new"
+        if (mode == "signedIn") {
+            return VerifiedCode(mode, null, null, null, session = AppJson.decodeFromJsonElement(SessionResponse.serializer(), start))
+        }
         return VerifiedCode(
-            mode = start["mode"]?.jsonPrimitive?.content ?: "new",
+            mode = mode,
             suggestedName = (start["suggestedName"] as? JsonPrimitive)?.contentOrNull,
             challengeId = start.getValue("challengeId").jsonPrimitive.content,
             options = start.getValue("options").jsonObject,
@@ -102,10 +109,12 @@ object Auth {
 
     /** Step 3: the phone makes a passkey and signs in. `accountName` is for new accounts and claims. */
     suspend fun finishPasskey(activity: Activity, verified: VerifiedCode, accountName: String? = null): SessionResponse {
-        val response = CredentialManager.create(activity).createCredential(activity, CreatePublicKeyCredentialRequest(verified.options.toString()))
+        val options = verified.options ?: throw ApiError(400, "passkey_invalid")
+        val challengeId = verified.challengeId ?: throw ApiError(400, "passkey_invalid")
+        val response = CredentialManager.create(activity).createCredential(activity, CreatePublicKeyCredentialRequest(options.toString()))
             as? CreatePublicKeyCredentialResponse ?: throw ApiError(400, "passkey_invalid")
         return Api.send("POST", "/api/auth/passkey/register/verify", buildJsonObject {
-            put("challengeId", verified.challengeId)
+            put("challengeId", challengeId)
             put("response", AppJson.parseToJsonElement(response.registrationResponseJson))
             put("session", "bearer")
             if (!accountName.isNullOrBlank()) put("accountName", accountName)

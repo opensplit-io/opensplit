@@ -298,6 +298,12 @@ private fun EmailSignUp(app: AppState, onClose: () -> Unit) {
                     }
                     SignUpStep.Code -> {
                         val result = Auth.verifyCode(email.trim(), code)
+                        // The App Review login is signed in already: no passkey step.
+                        result.session?.let { session ->
+                            onClose()
+                            app.signedIn(session)
+                            return@launch
+                        }
                         verified = result
                         if (name.isBlank()) name = result.suggestedName.orEmpty()
                         go(SignUpStep.Passkey)

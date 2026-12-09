@@ -37,6 +37,14 @@ export interface Env {
 
   TURNSTILE_SECRET?: string;
 
+  /**
+   * The App Review login (src/auth/review.ts): one long random address and a
+   * 6-digit code that sign in to a demo account without a passkey, for store
+   * reviewers. Secrets. Unset means there is no review login.
+   */
+  REVIEW_EMAIL?: string;
+  REVIEW_CODE?: string;
+
   /** Local dev only: follow the request's origin (tunnels, tailnet names). See lib/origin.ts. */
   DEV_TRUST_REQUEST_ORIGIN?: string;
   /** Local dev only: demo sign-in and sample data. Needs EMAIL_TRANSPORT=console as well. */

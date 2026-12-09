@@ -361,6 +361,12 @@ struct EmailSignUpView: View {
                 go(.code)
             case .code:
                 let result = try await Auth.verifyCode(email: email.trimmed, code: code)
+                // The App Review login is signed in already: no passkey step.
+                if let session = result.session {
+                    dismiss()
+                    await app.signedIn(session)
+                    return
+                }
                 verified = result
                 if name.trimmed.isEmpty { name = result.suggestedName ?? "" }
                 go(.passkey)

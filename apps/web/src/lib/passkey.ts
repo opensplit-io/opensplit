@@ -34,7 +34,8 @@ export async function sendCode(email: string, turnstileToken?: string): Promise<
   return result.resendIn ?? 60;
 }
 
-export type CodeMode = 'new' | 'claim' | 'recovery';
+/** 'signedIn': the App Review login, which signs in at the code step (no passkey). */
+export type CodeMode = 'new' | 'claim' | 'recovery' | 'signedIn';
 
 /** What a checked code gives back: the passkey to create, and for whom. */
 export interface VerifiedCode {

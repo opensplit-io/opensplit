@@ -19,6 +19,7 @@ import { checkTurnstile } from '../lib/turnstile';
 import { clientIp, jsonBody, safeRedirectPath } from '../lib/validate';
 import { issueCode, normalizeEmail, useCode } from './codes';
 import { resolveIdentity, type VerifiedIdentity } from './identity';
+import { isReviewCode, isReviewEmail, reviewUserId } from './review';
 import { APPLE, GOOGLE, isTrue, verifyIdToken } from './oidc';
 import {
   consumeChallenge,
@@ -75,7 +76,10 @@ auth.post('/email/start', async (c) => {
   );
   const ip = clientIp(c);
   await checkTurnstile(c.env, body.turnstileToken, ip);
-  const { resendIn } = await issueCode(c.var.db, c.env, normalizeEmail(body.email), ip);
+  const email = normalizeEmail(body.email);
+  // The App Review address has no mailbox: nothing is sent, the code is fixed.
+  if (isReviewEmail(c.env, email)) return c.json({ ok: true, resendIn: 60 });
+  const { resendIn } = await issueCode(c.var.db, c.env, email, ip);
   // resendIn: seconds until another code may be sent (the apps show a countdown).
   return c.json({ ok: true, resendIn });
 });
@@ -84,10 +88,23 @@ auth.post('/email/start', async (c) => {
 auth.post('/email/verify', async (c) => {
   const body = await jsonBody(
     c,
-    z.object({ email: z.string().max(320), code: z.string().max(12), name: z.string().max(200).optional() }),
+    z.object({
+      email: z.string().max(320),
+      code: z.string().max(12),
+      name: z.string().max(200).optional(),
+      /** Only for the App Review login, which signs in here: the apps ask for a bearer token. */
+      session: sessionKind,
+    }),
   );
   const db = c.var.db;
   const email = normalizeEmail(body.email);
+  if (isReviewEmail(c.env, email)) {
+    if (!isReviewCode(c.env, body.code)) throw new HTTPException(400, { message: 'code_invalid' });
+    const userId = await reviewUserId(db, email);
+    const token = await createSession(c, userId, body.session);
+    const user = await loadUser(db, userId);
+    return c.json({ mode: 'signedIn', user: publicMe(user), ...(body.session === 'bearer' ? { token } : {}) });
+  }
   const purpose = await useCode(db, email, body.code.trim());
   const user = await db.select().from(schema.users).where(eq(schema.users.email, email)).get();
   const name = cleanName(body.name);

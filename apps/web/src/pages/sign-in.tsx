@@ -180,6 +180,11 @@ export function SignInPage() {
               onSubmit={(code) =>
                 run('code', async () => {
                   const verified = await verifyCode(step.email, code);
+                  // The App Review login is signed in already (a session cookie): no passkey.
+                  if (verified.mode === 'signedIn') {
+                    await done();
+                    return;
+                  }
                   const next: Step = { kind: 'passkey', email: step.email, verified };
                   setStep(next);
                   // Someone who already has an account has no name to give: open the passkey sheet now.
