@@ -66,6 +66,37 @@ export function TermsPage() {
   );
 }
 
+/** How to delete an account or some data. Google Play links here from the store listing. */
+export function DeleteAccountPage() {
+  return (
+    <LegalPage title={`Delete your ${brand.name} account`}>
+      <p>
+        You can delete your {brand.name} account yourself, at any time, from any device you are signed in on. You do not need to contact us.
+      </p>
+      <h2>Delete your account</h2>
+      <ul>
+        <li><strong>Android and iPhone:</strong> open the Account tab, tap “Delete my account”, and confirm.</li>
+        <li><strong>Web:</strong> sign in at {brand.domain}, open Settings, select “Delete my account”, and confirm.</li>
+        <li>Settle up first: an account with open balances cannot be deleted, so friends are not left with debts nobody can settle.</li>
+        <li>Cannot sign in any more? Email <a className="underline" href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a> from the address on your account, and we delete it for you within 30 days.</li>
+      </ul>
+      <h2>What is deleted, and what is kept</h2>
+      <ul>
+        <li><strong>Deleted at once:</strong> your name, email address, sign-in methods (Apple, Google, passkeys), sessions, settings, payment app handles, notification choices, AI keys and unused receipt scans.</li>
+        <li><strong>Kept, without your name:</strong> expenses and payments you shared with friends stay in their history as “Deleted user”, because their balances depend on them. Receipt photos stay with those expenses until the group deletes them.</li>
+        <li><strong>Kept for tax and refunds:</strong> records of paid purchases (date, amount, store), without your name. Apple, Google and Stripe keep their own payment records.</li>
+      </ul>
+      <h2 id="data">Delete some data, but keep your account</h2>
+      <ul>
+        <li>Delete an expense, payment, comment or receipt (with its photo) from its own screen.</li>
+        <li>Leave or delete a group from the group’s settings.</li>
+        <li>Remove AI keys, payment app handles and other settings in Settings at any time.</li>
+        <li>Download everything first, if you want a copy: Settings, “Your data”.</li>
+      </ul>
+    </LegalPage>
+  );
+}
+
 export function PrivacyPage() {
   return (
     <LegalPage title="Privacy">

@@ -14,6 +14,7 @@ const SignInPage = lazyRouteComponent(() => import('./pages/sign-in'), 'SignInPa
 const InvitePage = lazyRouteComponent(() => import('./pages/invite'), 'InvitePage');
 const TermsPage = lazyRouteComponent(() => import('./pages/legal'), 'TermsPage');
 const PrivacyPage = lazyRouteComponent(() => import('./pages/legal'), 'PrivacyPage');
+const DeleteAccountPage = lazyRouteComponent(() => import('./pages/legal'), 'DeleteAccountPage');
 const AllExpensesPage = lazyRouteComponent(() => import('./pages/all-expenses'), 'AllExpensesPage');
 const ChartsPage = lazyRouteComponent(() => import('./pages/charts'), 'ChartsPage');
 const ReceiptPage = lazyRouteComponent(() => import('./pages/receipt'), 'ReceiptPage');
@@ -27,6 +28,7 @@ const invite = createRoute({ getParentRoute: () => rootRoute, path: '/invite/$to
 // Public: the stores, Google sign-in and Stripe link here.
 const terms = createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsPage });
 const privacy = createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyPage });
+const deleteAccount = createRoute({ getParentRoute: () => rootRoute, path: '/delete-account', component: DeleteAccountPage });
 
 /** Everything behind sign-in shares the app layout (sidebar, tab bar, add button). */
 const app = createRoute({ getParentRoute: () => rootRoute, id: 'app', component: AppLayout });
@@ -49,6 +51,7 @@ const routeTree = rootRoute.addChildren([
   invite,
   terms,
   privacy,
+  deleteAccount,
   app.addChildren([dashboard, groups, group, friends, friend, activity, all, charts, receipt, settings, adminPage]),
 ]);
 
