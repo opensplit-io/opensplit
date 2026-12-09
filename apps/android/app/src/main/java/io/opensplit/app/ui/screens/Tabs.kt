@@ -464,10 +464,14 @@ private fun CreditsPanel(app: AppState, ai: AiStatus?) {
             if (ai?.availability?.via == "own") {
                 Text("Receipt reading uses your own AI key, so no credits are used.", color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BananaButton("Top up ${store.packCredits} receipt scans", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
-                Spacer(Modifier.size(12.dp))
-                Text(store.priceText, color = Palette.Muted)
+            // Only offer a top-up that Google Play can actually sell: until the pack
+            // is live in Play Console, the button would only show an error.
+            if (store.product != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BananaButton("Top up ${store.packCredits} receipt scans", { store.buy(context.findActivity()) }, icon = Icons.Rounded.AutoAwesome, enabled = !store.busy, busy = store.busy, compact = true)
+                    Spacer(Modifier.size(12.dp))
+                    Text(store.priceText, color = Palette.Muted)
+                }
             }
             store.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Muted) }
         }
