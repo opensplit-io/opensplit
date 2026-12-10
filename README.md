@@ -8,7 +8,7 @@ Live at [opensplit.io](https://opensplit.io). The product name, colors and app i
 
 ## Status
 
-The web app is live at [opensplit.io](https://opensplit.io). The iOS and Android apps are built but not in the stores yet. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
+The web app is live at [opensplit.io](https://opensplit.io), and the iPhone app is on the [App Store](https://apps.apple.com/app/opensplit/id6841790354). The Android app is in review on Google Play. See the [build plan](.bridge/plans/chat-1.plan-1.free-open-source-splitwise.md) for milestones.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
@@ -18,13 +18,13 @@ The web app is live at [opensplit.io](https://opensplit.io). The iOS and Android
 | M3 | Receipt split with AI scanning, currency conversion, charts, search, backups, import, offline | done |
 | M4 | Cloudflare deploy config, CI, self-hosting docs | done |
 | M5 | Native iOS app (SwiftUI) | done |
-| M6 | Receipt credits (App Store, Google Play, Stripe), account deletion, Terms and Privacy | code done; store products not set up yet ([docs/billing.md](docs/billing.md)) |
+| M6 | Receipt credits (App Store, Google Play, Stripe), account deletion, Terms and Privacy | App Store and Stripe live; Google Play product not set up yet ([docs/billing.md](docs/billing.md)) |
 | M7 | Native Android app (Jetpack Compose) | done |
 
 Still to do:
 
-- Set up the receipt-credit products in the App Store, Google Play and Stripe ([docs/billing.md](docs/billing.md)).
-- Publish the iOS and Android apps.
+- Set up the receipt-credit product on Google Play ([docs/billing.md](docs/billing.md)).
+- Publish the Android app (in review), and iOS 1.1 with iPad and iPhone Duo support.
 - Measure receipt reading on real receipts (accuracy and cost per receipt).
 
 ## Features
