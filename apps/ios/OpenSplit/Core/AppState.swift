@@ -26,6 +26,29 @@ final class AppState {
     var pendingLink: URL?
     /// The selected tab: home, groups, friends, activity or account.
     var selectedTab = "home"
+    /// What each list tab has open: the first route is the item chosen in the
+    /// list, the rest were pushed from it (an expense). One path serves both
+    /// layouts, so folding an iPhone Duo or resizing an iPad window keeps the
+    /// open group, friend or activity item, whichever layout it switches to.
+    var groupsPath: [Route] = []
+    var friendsPath: [Route] = []
+    var activityPath: [Route] = []
+
+    /// Show a group or friend in its own tab (used from Home on wide screens,
+    /// after creating or joining a group, and by links).
+    func open(_ route: Route) {
+        switch route {
+        case .group:
+            selectedTab = "groups"
+            groupsPath = [route]
+        case .friend:
+            selectedTab = "friends"
+            friendsPath = [route]
+        case .expense:
+            selectedTab = "activity"
+            activityPath = [route]
+        }
+    }
     /// The sheet on top of the app (add expense, settle up, a receipt...).
     var sheet: AppSheet?
 
@@ -127,6 +150,10 @@ final class AppState {
         groups = []
         friends = []
         activity = nil
+        groupsPath = []
+        friendsPath = []
+        activityPath = []
+        selectedTab = "home"
         phase = .signedOut
     }
 

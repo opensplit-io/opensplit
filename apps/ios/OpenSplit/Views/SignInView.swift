@@ -181,6 +181,9 @@ struct SignInView: View {
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
+            // A phone-width card, centred, on iPad and the unfolded iPhone Duo.
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $showEmail) {
             NavigationStack { EmailSignUpView() }

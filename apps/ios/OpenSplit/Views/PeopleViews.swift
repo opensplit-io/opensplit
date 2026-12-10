@@ -70,7 +70,7 @@ struct NewGroupView: View {
         do {
             let group = try await APIClient.shared.send("POST", "/api/groups", json: .object(body), as: SplitGroup.self)
             app.show("Created “\(group.name)”")
-            app.selectedTab = "groups"
+            app.open(.group(group.id))
             dismiss()
             await app.refresh()
         } catch {
@@ -178,7 +178,7 @@ struct JoinGroupView: View {
         do {
             let group = try await APIClient.shared.send("POST", "/api/invites/\(token)/accept", as: SplitGroup.self)
             app.show("You joined “\(group.name)”")
-            app.selectedTab = "groups"
+            app.open(.group(group.id))
             dismiss()
             await app.refresh()
         } catch {

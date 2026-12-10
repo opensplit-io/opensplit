@@ -79,17 +79,26 @@ final class ReceiptFlowUITests: XCTestCase {
         let dontAllow = springboard.buttons["Don’t Allow"]
         if dontAllow.waitForExistence(timeout: 4) { dontAllow.tap() }
 
-        let home = app.tabBars.buttons["Home"]
-        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        let home = app.waitForTab("Home", timeout: 15)
+        XCTAssertTrue(home.exists)
         home.tap()
         sleep(2)
         shot("appstore-1-home")
 
-        app.tabBars.buttons["Groups"].tap()
-        let group = app.staticTexts["Japan trip"].firstMatch
-        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        app.tab("Groups").tap()
+        sleep(1)
+        // Other tabs keep their screens loaded: tap the row that is on screen.
+        let rows = app.staticTexts.matching(NSPredicate(format: "label == 'Japan trip'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        let group = rows.allElementsBoundByIndex.first(where: \.isHittable) ?? rows.firstMatch
         group.tap()
-        XCTAssertTrue(app.staticTexts["Ramen at Ichiran"].waitForExistence(timeout: 10))
+        // The oldest expense: off screen on short displays (the upright iPhone Duo).
+        let ramen = app.staticTexts["Ramen at Ichiran"]
+        if !ramen.waitForExistence(timeout: 6) {
+            for _ in 0..<4 where !ramen.exists { app.swipeUp() }
+            XCTAssertTrue(ramen.exists, "group expenses")
+            for _ in 0..<4 { app.swipeDown() }
+        }
         sleep(1)
         shot("appstore-2-group")
 
@@ -113,8 +122,8 @@ final class ReceiptFlowUITests: XCTestCase {
     func testReceiptCreditsTopUp() throws {
         let demo = app.buttons["Demo sign-in"]
         if demo.waitForExistence(timeout: 8) { demo.tap() }
-        let account = app.tabBars.buttons["Account"]
-        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        let account = app.waitForTab("Account", timeout: 15)
+        XCTAssertTrue(account.exists)
         account.tap()
         let topUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Top up'")).firstMatch
         for _ in 0..<8 where !topUp.exists || !topUp.isHittable { app.swipeUp() }
@@ -131,8 +140,8 @@ final class ReceiptFlowUITests: XCTestCase {
     func testTopUpOpensPurchaseSheet() throws {
         let demo = app.buttons["Demo sign-in"]
         if demo.waitForExistence(timeout: 8) { demo.tap() }
-        let account = app.tabBars.buttons["Account"]
-        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        let account = app.waitForTab("Account", timeout: 15)
+        XCTAssertTrue(account.exists)
         account.tap()
         let topUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Top up'")).firstMatch
         for _ in 0..<8 where !topUp.exists || !topUp.isHittable { app.swipeUp() }
@@ -142,21 +151,60 @@ final class ReceiptFlowUITests: XCTestCase {
         topUp.tap()
         // StoreKit now shows its own system sheet (or, with no Apple Account on
         // the simulator, "Sign in to Apple Account"). XCUITest cannot read that
-        // system sheet, so check the app handed over: no error text, and the
-        // top-up button is covered by the sheet. The screenshot shows the sheet.
+        // system sheet, and on iPad it is a small alert that leaves the app
+        // reachable, so check the app handed over without an error. The
+        // screenshot shows the sheet.
         Thread.sleep(forTimeInterval: 4)
         shot("purchase-sheet")
         let failure = NSPredicate(format: "label CONTAINS[c] 'not available' OR label CONTAINS[c] 'offline' OR label CONTAINS[c] 'went wrong'")
         XCTAssertFalse(app.staticTexts.matching(failure).firstMatch.exists, "no purchase error")
-        XCTAssertFalse(topUp.isHittable, "the App Store sheet covers the app")
+    }
+
+    /// On a wide screen (iPad, the unfolded iPhone Duo) the Groups list stays on
+    /// the left while the chosen group shows on the right, and an expense opens
+    /// in the right column. On a narrow screen it is skipped.
+    func testWideScreenShowsListAndDetail() throws {
+        let demo = app.buttons["Demo sign-in"]
+        if demo.waitForExistence(timeout: 8) { demo.tap() }
+        let groupsTab = app.waitForTab("Groups", timeout: 15)
+        XCTAssertTrue(groupsTab.exists)
+        // The unfolded iPhone Duo is phone-width upright and wide sideways; an
+        // iPhone stays portrait (its lock holds), so it skips.
+        if !app.isWide {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+        }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try XCTSkipUnless(app.isWide, "needs a window at least 500 pt wide (window \(app.windows.firstMatch.frame))")
+        app.waitForTab("Groups", timeout: 5).tap()
+        let empty = app.staticTexts["Choose a group"].waitForExistence(timeout: 10)
+        shot("wide-groups-tab")
+        XCTAssertTrue(empty, "empty detail column")
+        let row = app.staticTexts["Japan trip"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        // The group's expenses show, and the list row is still there beside them.
+        XCTAssertTrue(app.staticTexts["Ramen at Ichiran"].waitForExistence(timeout: 10), "group detail")
+        // "Japan trip" is both the list row (left) and the group's title (right).
+        let names = app.staticTexts.matching(NSPredicate(format: "label == 'Japan trip'")).allElementsBoundByIndex
+        let listX = names.map(\.frame.midX).min() ?? .infinity
+        let detailX = app.staticTexts["Ramen at Ichiran"].frame.midX
+        XCTAssertLessThan(listX, detailX, "list on the left, detail on the right")
+        shot("wide-group")
+        app.staticTexts["Ramen at Ichiran"].tap()
+        XCTAssertTrue(app.staticTexts["WHO PAID AND WHO OWES"].waitForExistence(timeout: 10)
+            || app.staticTexts["Who paid and who owes"].waitForExistence(timeout: 2), "expense in the right column")
+        let stillListed = app.staticTexts.matching(NSPredicate(format: "label == 'Japan trip'")).allElementsBoundByIndex
+        XCTAssertLessThan(stillListed.map(\.frame.midX).min() ?? .infinity, app.windows.firstMatch.frame.midX, "list still visible on the left")
+        shot("wide-expense")
     }
 
     /// "Settle up" and "Split a receipt" sit side by side at the same size.
     func testGroupHeaderButtonsMatch() throws {
         let demo = app.buttons["Demo sign-in"]
         if demo.waitForExistence(timeout: 8) { demo.tap() }
-        let groupsTab = app.tabBars.buttons["Groups"]
-        XCTAssertTrue(groupsTab.waitForExistence(timeout: 15))
+        let groupsTab = app.waitForTab("Groups", timeout: 15)
+        XCTAssertTrue(groupsTab.exists)
         groupsTab.tap()
         let group = app.staticTexts["Japan trip"].firstMatch
         XCTAssertTrue(group.waitForExistence(timeout: 10))
@@ -175,8 +223,8 @@ final class ReceiptFlowUITests: XCTestCase {
         if demo.waitForExistence(timeout: 8) {
             demo.tap()
         }
-        let groupsTab = app.tabBars.buttons["Groups"]
-        XCTAssertTrue(groupsTab.waitForExistence(timeout: 15), "signed in")
+        let groupsTab = app.waitForTab("Groups", timeout: 15)
+        XCTAssertTrue(groupsTab.exists, "signed in")
         groupsTab.tap()
 
         let group = app.staticTexts["Japan trip"].firstMatch

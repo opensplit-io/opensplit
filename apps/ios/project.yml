@@ -12,7 +12,7 @@ settings:
   base:
     DEVELOPMENT_TEAM: 426324Q3LG
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "1.1"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -56,7 +56,15 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # iPhone stays portrait (the iPhone Duo's inner display ignores this and
+        # resizes the app anyway). iPad turns every way and multitasks, so no
+        # UIRequiresFullScreen. Layouts follow size classes, never the device.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
         OpenSplitAPIBase: $(API_BASE_URL)
         OpenSplitGoogleClientID: 920728169040-5n8rmd18s66sr6nntn3ij4l1trqcavg7.apps.googleusercontent.com
@@ -75,7 +83,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.opensplit.app
-        TARGETED_DEVICE_FAMILY: "1"
+        # iPhone and iPad. Built with the iOS 27.1+ SDK, the app also fills the
+        # whole iPhone Duo display (no extra key needed).
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
@@ -108,7 +118,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.opensplit.app.widget
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
 
   OpenSplitTests:

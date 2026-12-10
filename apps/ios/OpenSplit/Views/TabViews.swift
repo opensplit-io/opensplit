@@ -6,6 +6,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppState.self) private var app
+    @State private var width: CGFloat = 0
 
     var body: some View {
         List {
@@ -18,7 +19,7 @@ struct HomeView: View {
                     Button("Start a group") { app.sheet = .newGroup }
                 }
                 ForEach(app.groups) { group in
-                    NavigationLink(value: Route.group(group.id)) { GroupRow(group: group) }
+                    row(.group(group.id)) { GroupRow(group: group) }
                 }
             }
             Section("Friends") {
@@ -27,10 +28,12 @@ struct HomeView: View {
                     Text("You are settled up with all your friends.").foregroundStyle(.secondary)
                 }
                 ForEach(open) { friend in
-                    NavigationLink(value: Route.friend(friend.id)) { FriendRow(friend: friend) }
+                    row(.friend(friend.id)) { FriendRow(friend: friend) }
                 }
             }
         }
+        .readableWidth()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Home")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -39,6 +42,24 @@ struct HomeView: View {
         }
         .refreshable { await app.refresh() }
         .withRoutes()
+    }
+
+    /// On a narrow screen a row pushes as on any iPhone. On a wide one it opens
+    /// the group or friend in its own tab, with the list beside it.
+    @ViewBuilder
+    private func row(_ route: Route, @ViewBuilder label: () -> some View) -> some View {
+        if width >= twoColumnMinWidth {
+            Button { app.open(route) } label: {
+                HStack {
+                    label()
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: route, label: label)
+        }
     }
 }
 
@@ -123,7 +144,7 @@ struct GroupsView: View {
         List {
             SyncBanner()
             ForEach(app.groups) { group in
-                NavigationLink(value: Route.group(group.id)) { GroupRow(group: group) }
+                RouteLink(route: .group(group.id)) { GroupRow(group: group) }
             }
         }
         .overlay {
@@ -144,7 +165,6 @@ struct GroupsView: View {
             }
         }
         .refreshable { await app.refresh() }
-        .withRoutes()
     }
 }
 
@@ -157,7 +177,7 @@ struct FriendsView: View {
         List {
             SyncBanner()
             ForEach(app.friends) { friend in
-                NavigationLink(value: Route.friend(friend.id)) { FriendRow(friend: friend) }
+                RouteLink(route: .friend(friend.id)) { FriendRow(friend: friend) }
             }
         }
         .overlay {
@@ -178,7 +198,6 @@ struct FriendsView: View {
             }
         }
         .refreshable { await app.refresh() }
-        .withRoutes()
     }
 }
 
@@ -198,7 +217,7 @@ struct ActivityView: View {
                     return name == "Someone" ? nil : name
                 }, groups: groupNames)
                 if let route = route(for: item) {
-                    NavigationLink(value: route) { ActivityRow(item: item, line: line) }
+                    RouteLink(route: route) { ActivityRow(item: item, line: line) }
                 } else {
                     ActivityRow(item: item, line: line)
                 }
@@ -211,7 +230,6 @@ struct ActivityView: View {
         }
         .navigationTitle("Activity")
         .refreshable { await app.refresh() }
-        .withRoutes()
         .task {
             // Mark the feed read a moment after it is seen.
             guard (app.activity?.unread ?? 0) > 0 else { return }
@@ -353,6 +371,7 @@ struct AccountView: View {
                 Text("\(Brand.name) \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
             }
         }
+        .readableWidth(640)
         .navigationTitle("Account")
         .onAppear(perform: fill)
         .task {

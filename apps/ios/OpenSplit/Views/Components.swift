@@ -59,8 +59,23 @@ struct GroupIcon: View {
 
 struct ToastView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var windowWidth: CGFloat = 0
+    /// The unfolded iPhone Duo: compact, but wide, with the tab bar on the side.
+    private var verticalTabs: Bool { windowWidth >= twoColumnMinWidth }
 
     var body: some View {
+        ZStack(alignment: .bottom) {
+            // Measures the whole window (the toast itself is narrow or absent).
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+                .allowsHitTesting(false)
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let toast = app.toast {
             Text(toast)
                 .font(.subheadline.weight(.medium))
@@ -68,7 +83,9 @@ struct ToastView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(.black.opacity(0.85), in: Capsule())
-                .padding(.bottom, 90)
+                // Above the bottom tab bar on phones. iPad (tabs at the top) and
+                // the unfolded iPhone Duo (tabs at the side) need far less.
+                .padding(.bottom, width == .compact && verticalTabs == false ? 90 : 24)
                 .padding(.horizontal)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .onTapGesture { app.toast = nil }

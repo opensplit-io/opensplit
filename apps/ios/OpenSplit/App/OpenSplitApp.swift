@@ -26,6 +26,10 @@ enum AppSheet: Identifiable {
     case newGroup
     case addFriend
 
+    var isReceipt: Bool {
+        if case .receipt = self { true } else { false }
+    }
+
     var id: String {
         switch self {
         case .addExpense(let group, let friend): "add-\(group ?? "")-\(friend ?? "")"
@@ -57,13 +61,7 @@ enum Route: Hashable {
 
 extension View {
     func withRoutes() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .group(let id): GroupDetailView(groupId: id)
-            case .friend(let id): FriendDetailView(friendId: id)
-            case .expense(let id): ExpenseDetailView(expenseId: id)
-            }
-        }
+        navigationDestination(for: Route.self) { RouteView(route: $0) }
     }
 }
 
@@ -101,8 +99,17 @@ struct RootView: View {
             }
         }
         .sheet(item: $app.sheet) { sheet in
-            NavigationStack { SheetContent(sheet: sheet) }
-                .environment(app)
+            // On iPad: forms as a centred form sheet, a receipt (photo, items,
+            // who had what) as a larger page. Phones are unchanged.
+            if sheet.isReceipt {
+                NavigationStack { SheetContent(sheet: sheet) }
+                    .environment(app)
+                    .presentationSizing(.page)
+            } else {
+                NavigationStack { SheetContent(sheet: sheet) }
+                    .environment(app)
+                    .presentationSizing(.form)
+            }
         }
         .overlay(alignment: .bottom) { ToastView() }
         .task { await app.start() }
@@ -141,14 +148,16 @@ struct MainTabs: View {
             Tab("Home", systemImage: "house", value: "home") {
                 NavigationStack { HomeView() }
             }
+            // On wide screens (iPad, the unfolded iPhone Duo) these three show
+            // their list beside the open item. See ListDetail.
             Tab("Groups", systemImage: "person.3", value: "groups") {
-                NavigationStack { GroupsView() }
+                ListDetail(path: $app.groupsPath, placeholder: "Choose a group", placeholderIcon: "person.3") { GroupsView() }
             }
             Tab("Friends", systemImage: "person.2", value: "friends") {
-                NavigationStack { FriendsView() }
+                ListDetail(path: $app.friendsPath, placeholder: "Choose a friend", placeholderIcon: "person.2") { FriendsView() }
             }
             Tab("Activity", systemImage: "bell", value: "activity") {
-                NavigationStack { ActivityView() }
+                ListDetail(path: $app.activityPath, placeholder: "Choose an update", placeholderIcon: "bell") { ActivityView() }
             }
             .badge(app.activity?.unread ?? 0)
             Tab("Account", systemImage: "person.crop.circle", value: "account") {
