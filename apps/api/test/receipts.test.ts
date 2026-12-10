@@ -235,6 +235,10 @@ describe('AI scanning and receipt credits', () => {
     const status = (await api(a, '/api/ai/status')).body;
     expect(status.credits).toBe(2);
     expect(status.spentMicros).toBe(7000);
+
+    // A scanned receipt can still be deleted; the scan stays paid for.
+    expect((await api(a, `/api/receipts/${r.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await api(a, '/api/ai/status')).body.credits).toBe(2);
   });
 
   it('one credit covers the whole receipt: the Opus retry, reading it again, and assign in words', async () => {

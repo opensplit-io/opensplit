@@ -298,8 +298,9 @@ receipts.delete('/:id', async (c) => {
   await runBatch(db, [
     ...chunks(items.map((i) => i.id)).map((part) => db.delete(schema.receiptClaims).where(inArray(schema.receiptClaims.itemId, part))),
     db.delete(schema.receiptItems).where(eq(schema.receiptItems.receiptId, row.id)),
-    // Usage records stay (they are the bill), without the link.
+    // Usage records and scan charges stay (they are the bill), without the link.
     db.update(schema.aiUsage).set({ receiptId: null }).where(eq(schema.aiUsage.receiptId, row.id)),
+    db.update(schema.creditLedger).set({ receiptId: null }).where(eq(schema.creditLedger.receiptId, row.id)),
     db.delete(schema.receipts).where(eq(schema.receipts.id, row.id)),
   ]);
   if (row.imageKey) c.executionCtx.waitUntil(c.env.RECEIPTS.delete(row.imageKey).catch(() => undefined));
