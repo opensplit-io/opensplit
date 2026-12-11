@@ -121,13 +121,18 @@ extension View {
 
 private struct ReadableWidth: ViewModifier {
     let maxWidth: CGFloat
-    @State private var margin: CGFloat = 0
+    /// Starts at the system's inset so grouped sections keep their rounded
+    /// cards: setting a smaller margin would stretch them edge to edge.
+    @State private var margin: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
+            .listStyle(.insetGrouped)
             .contentMargins(.horizontal, margin, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                margin = max(0, (width - maxWidth) / 2)
+                // The usual inset (16 pt on phones, 20 on wider screens), or
+                // more to keep the content at a readable width.
+                margin = max(width < 500 ? 16 : 20, (width - maxWidth) / 2)
             }
     }
 }
